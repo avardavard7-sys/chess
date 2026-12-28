@@ -2485,3 +2485,310 @@ dialog #palaceDock .audioButtons {
 #palaceDock .voiceOptions .voiceList button.speaking {
   box-shadow: inset 4px 0 0 #ffcf6b;
 }
+#panel {
+  --база: 510px;
+}
+#panel.academy {
+  --база: 590px;
+}
+#panel.match {
+  --база: 1060px;
+}
+#panel.clubUI {
+  --база: 500px;
+}
+#panel.сВедущим {
+  --вш: clamp(180px, 27vw, 320px);
+  --пш: min(var(--база), calc(97vw - var(--вш) - 10px));
+  width: var(--пш);
+  margin-left: calc((100vw - var(--пш) - var(--вш)) / 2 + var(--вш));
+  margin-right: auto;
+}
+.ведущий {
+  position: fixed;
+  z-index: 4;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  left: calc((100vw - var(--пш) - var(--вш)) / 2);
+  width: var(--вш);
+  top: 3dvh;
+  bottom: 2dvh;
+}
+.ведущий[hidden] {
+  display: none;
+}
+.ведущийРечи {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 8px 0 4px;
+}
+.реплика {
+  flex: 0 0 auto;
+  background: #fffdf4;
+  color: #173a30;
+  border-radius: 16px 16px 16px 5px;
+  border-left: 4px solid #2a8f6b;
+  padding: 8px 11px;
+  font: 600 13.5px/1.3 system-ui, sans-serif;
+  box-shadow: 0 8px 20px #0005;
+  min-height: 1.3em;
+  overflow-wrap: anywhere;
+}
+.реплика:not(:last-child) {
+  opacity: 0.7;
+  font-size: 12px;
+  padding: 6px 10px;
+}
+.реплика.error {
+  border-color: #d2503a;
+  background: #fff1ec;
+}
+.реплика.warning {
+  border-color: #e0a030;
+  background: #fff8e6;
+}
+.реплика.good,
+.реплика.success {
+  border-color: #2fb37a;
+  background: #effbf3;
+}
+.ведущийСцена {
+  position: relative;
+  flex: 0 0 60%;
+  min-height: 0;
+}
+.ведущийСцена::before {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 0;
+  height: 34%;
+  background: radial-gradient(ellipse at 50% 100%, #ffe7a455, #ffe7a400 70%);
+}
+.ведущийХолст {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ведущийЛицо {
+  display: none;
+}
+.ведущийИмя {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+  background: #103d32;
+  color: #ffe39c;
+  border: 1px solid #d4b170;
+  border-radius: 999px;
+  padding: 3px 12px;
+  font: 700 12.5px system-ui, sans-serif;
+  white-space: nowrap;
+}
+.ведущий.плоский .ведущийХолст {
+  display: none;
+}
+.ведущий.плоский .ведущийЛицо {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  width: min(78%, 190px);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 28px;
+  transform: translateX(-50%);
+  border: 3px solid #d4b170;
+  background: #103d32;
+  animation: ведущийДышит 2.6s ease-in-out infinite;
+}
+.ведущий.плоский.говорит .ведущийЛицо {
+  animation: ведущийГоворит 0.42s ease-in-out infinite;
+}
+.ведущий.плоский[data-жест='привет'] .ведущийЛицо {
+  animation: ведущийМашет 0.5s ease-in-out infinite;
+}
+@keyframes ведущийДышит {
+  50% {
+    transform: translateX(-50%) translateY(-4px);
+  }
+}
+@keyframes ведущийГоворит {
+  50% {
+    transform: translateX(-50%) translateY(-3px) scale(1.02);
+  }
+}
+@keyframes ведущийМашет {
+  25% {
+    transform: translateX(-50%) rotate(-5deg);
+  }
+  75% {
+    transform: translateX(-50%) rotate(5deg);
+  }
+}
+@media (max-width: 559px) {
+  #panel.сВедущим {
+    width: min(94vw, var(--база));
+    margin: auto;
+  }
+  .ведущий {
+    position: sticky;
+    top: 0;
+    left: auto;
+    width: auto;
+    flex-direction: row-reverse;
+    align-items: center;
+    padding: 6px 10px;
+    background: #103d32;
+  }
+  .ведущийСцена {
+    flex: 0 0 60px;
+    height: 60px;
+  }
+  .ведущийСцена::before,
+  .ведущийИмя,
+  .ведущийХолст {
+    display: none;
+  }
+  .ведущий .ведущийЛицо {
+    display: block;
+    position: static;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #d4b170;
+    transform: none;
+    animation: none;
+  }
+  .ведущийРечи .реплика:not(:last-child) {
+    display: none;
+  }
+  .ведущийРечи .реплика {
+    box-shadow: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ведущий.плоский .ведущийЛицо {
+    animation: none !important;
+  }
+}
+#panel.тропа .тропаКарта {
+  position: relative;
+  margin: 12px 4px 16px;
+}
+.тропаКарта svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.тропаКарта polyline {
+  fill: none;
+  stroke-width: 12;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.тропаКарта polyline.пройдено {
+  stroke: #e7b84a;
+}
+.тропаКарта polyline.впереди {
+  stroke: #b7c9bf;
+  stroke-dasharray: 3 20;
+}
+#panel .тропаКарта button.узел {
+  position: absolute;
+  width: 74px;
+  height: 74px;
+  margin: -37px 0 0 -37px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0;
+  color: #124a39;
+  background:
+    radial-gradient(circle, #ffffff 0 61%, transparent 62%),
+    conic-gradient(#2fb37a calc(var(--доля) * 360deg), #d5e4dc 0);
+  box-shadow:
+    0 6px 0 #9fbcae,
+    0 10px 18px #0003;
+}
+#panel .тропаКарта button.узел b {
+  font: 800 20px/1 system-ui, sans-serif;
+}
+#panel .тропаКарта button.узел i {
+  font: 400 11px/1.1 system-ui, sans-serif;
+  color: #e0a21c;
+  letter-spacing: 1px;
+}
+#panel .тропаКарта button.узел small {
+  font: 700 9.5px/1 system-ui, sans-serif;
+  color: #46705f;
+}
+#panel .тропаКарта button.узел.пройден {
+  background:
+    radial-gradient(circle, #fff7dc 0 61%, transparent 62%),
+    conic-gradient(#e9b53c calc(var(--доля) * 360deg), #f0dfae 0);
+  box-shadow:
+    0 6px 0 #c99a2e,
+    0 10px 18px #0003;
+}
+#panel .тропаКарта button.узел.закрыт {
+  background: #dfe6e2;
+  color: #7d8f87;
+  box-shadow:
+    0 6px 0 #b4c1bb,
+    0 8px 14px #0002;
+}
+#panel .тропаКарта button.узел.закрыт i {
+  color: #a7b4ae;
+}
+#panel .тропаКарта button.узел.текущий {
+  outline: 4px solid #35c98a;
+  outline-offset: 4px;
+  animation: узелЗовет 1.5s ease-in-out infinite;
+}
+#panel .тропаКарта button.узел.текущий::after {
+  content: 'Ты здесь';
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 16px);
+  transform: translateY(-50%);
+  background: #0a7859;
+  color: white;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font: 700 11px/1 system-ui, sans-serif;
+  white-space: nowrap;
+}
+@keyframes узелЗовет {
+  50% {
+    outline-offset: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #panel .тропаКарта button.узел.текущий {
+    animation: none;
+  }
+}
+#panel .тропаКарта button.узел.текущий.слева::after {
+  left: auto;
+  right: calc(100% + 16px);
+}

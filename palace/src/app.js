@@ -1,6 +1,19 @@
 import { titles, loadElves } from './elves.js'
 import { создатЖителей, шагЖителей } from './жители.js'
 import { защититЭкран, слабоеУстройство, качество } from './экран.js'
+import { создатВедущего, оснастит, поза, применит } from './ведущий.js'
+import { хозяин, репликаЭкрана, настрой, обУровне, ТРЕНЕРЫ, именаХозяев } from './хозяева.js'
+import {
+  сводка,
+  следущая,
+  темыОткрыты,
+  исход,
+  правило,
+  тропа,
+  высотаКурса,
+  подъемПути,
+} from './путь.js'
+import { создатУбранство, создатТропу, нарисоватДоску } from './убранство.js'
 import { skin, logo, portraits, loadWorld } from './assets.js'
 import { compactHall, liteGame } from './compact.js'
 import { launchRace } from './race.js'
@@ -113,7 +126,10 @@ enter.textContent = 'Загружаем персонажей…'
 const s = new T.Scene(),
   r = (() => {
     try {
-      return new T.WebGLRenderer({ antialias: !слабоеУстройство, powerPreference: 'high-performance' })
+      return new T.WebGLRenderer({
+        antialias: !слабоеУстройство,
+        powerPreference: 'high-performance',
+      })
     } catch {
       return compactHall()
     }
@@ -504,7 +520,7 @@ for (let R of rooms) {
   if (['Обучение', 'Задачи', 'Школа'].includes(R.name)) {
     newPart(hall, 'academy')
     for (let j = 0; j < 21; j++) {
-      let n = lettering(hall, String(j + 1), ...stagePoint(j), 0.16, 3.5, 1.2)
+      let n = lettering(hall, String(j + 1), ...stagePoint(j), высотаКурса(j) + 0.018, 3.5, 1.2)
       n.rotation.x = 0
     }
   }
@@ -551,6 +567,75 @@ for (let R of rooms) {
     }
   }
 }
+const разделыКурсов = COURSE_SECTIONS.map((р) =>
+  COURSES.findIndex((к) => к.section === р.id),
+).filter((н) => н >= 0)
+let версияПути = 0
+function состоянияТем() {
+  const размеры = COURSES.map((_, i) => amount(i)),
+    открыты = темыОткрыты(progress, размеры)
+  return COURSES.map((_, i) =>
+    !открыты[i]
+      ? 'закрыта'
+      : сводка(progress[i], размеры[i]).уровни[0].пройден
+        ? 'пройдена'
+        : progress[i]?.length
+          ? 'начата'
+          : 'открыта',
+  )
+}
+function подъемВМире(a, b, l) {
+  if (hypot(a, b) < 30) return 0
+  const o = local(a, b, l)
+  return o.R.тропа ? подъемПути(o.u, o.d) : 0
+}
+function табличка(имя) {
+  const холст = document.createElement('canvas')
+  холст.width = 384
+  холст.height = 96
+  const п = холст.getContext('2d')
+  п.fillStyle = '#103d32'
+  п.strokeStyle = '#d4b170'
+  п.lineWidth = 5
+  п.beginPath()
+  п.moveTo(48, 6)
+  п.arcTo(378, 6, 378, 90, 42)
+  п.arcTo(378, 90, 6, 90, 42)
+  п.arcTo(6, 90, 6, 6, 42)
+  п.arcTo(6, 6, 378, 6, 42)
+  п.closePath()
+  п.fill()
+  п.stroke()
+  п.fillStyle = '#ffe39c'
+  п.font = 'bold 50px system-ui, sans-serif'
+  п.textAlign = 'center'
+  п.textBaseline = 'middle'
+  п.fillText(имя, 192, 50, 330)
+  const карта = new T.CanvasTexture(холст)
+  карта.colorSpace = T.SRGBColorSpace
+  const знак = new T.Sprite(
+    new T.SpriteMaterial({ map: карта, depthWrite: false, toneMapped: false }),
+  )
+  знак.scale.set(1.36, 0.34, 1)
+  return знак
+}
+function оживитХозяина(R, pos, now, dt) {
+  const х = R.хозяин,
+    рядом = pos.R === R ? hypot(pos.u - 3.95, pos.d - 30.72) : 99,
+    время = now / 1000
+  if (рядом < 5.2 && !х.видел) {
+    х.видел = true
+    х.машет = время + 2.6
+  }
+  if (рядом > 8) х.видел = false
+  применит(
+    х.снасть,
+    поза(х.снасть, время < х.машет ? 'привет' : '', 0, время, false),
+    1 - Math.exp(-12 * dt),
+  )
+  const цель = рядом < 7 ? Math.atan2(pos.u - 3.95, 30.72 - pos.d) : -0.5
+  х.снасть.тело.rotation.z += angle(цель - х.снасть.тело.rotation.z) * (1 - Math.exp(-5 * dt))
+}
 function populate(R) {
   const hall = R.hall
   function guest(j, u, d, t, seat = false) {
@@ -580,8 +665,50 @@ function populate(R) {
     guest(2, -10.1, 37.83, -pi / 2)
     guest(4, 10.1, 35.12, pi / 2)
   }
-  if (R.name === 'Задачи' || R.name === 'Тренер' || R.name === 'Обучение')
-    guest(3, 3.95, 30.72, -0.5)
+  if (R.l < 2) {
+    const убранство = создатУбранство(T, R.name, R.mode)
+    hall.add(new T.Mesh(убранство.геометрия, solid))
+    R.blocks.push(...убранство.блоки)
+    const рисунок =
+      R.mode === 'shop' || ['Клуб', 'Онлайн', 'Вдвоём'].includes(R.name)
+        ? null
+        : нарисоватДоску(R.name)
+    if (рисунок) {
+      const карта = new T.CanvasTexture(рисунок)
+      карта.colorSpace = T.SRGBColorSpace
+      карта.anisotropy = 4
+      const табло = new T.Mesh(
+        new T.PlaneGeometry(5.4, 3.04),
+        new T.MeshBasicMaterial({ map: карта, toneMapped: false }),
+      )
+      табло.rotation.x = pi / 2
+      табло.position.set(0, 44.5, 3.4)
+      const рама = new T.Mesh(new T.BoxGeometry(5.72, 0.12, 3.36), materials['Орех'])
+      рама.position.set(0, 44.58, 3.4)
+      hall.add(рама, табло)
+    }
+  }
+  const свой = хозяин(R.name)
+  if (свой) {
+    const тело = chars[свой.облик].clone(),
+      снасть = оснастит(T, тело)
+    тело.position.set(3.95, 30.72, 0.042)
+    тело.rotation.z = -0.5
+    тело.scale.setScalar(0.367)
+    hall.add(тело)
+    R.blocks.push([3.95, 30.72, 0.32, 0.32, 1.9])
+    const тень = contact.clone()
+    тень.position.set(3.95, 30.72, 0.057)
+    hall.add(тень)
+    const знак = табличка(свой.имя)
+    знак.position.set(3.95, 30.72, 2.19)
+    hall.add(знак)
+    R.хозяин = { снасть, машет: 0, видел: false }
+  }
+  if (['Обучение', 'Задачи', 'Школа'].includes(R.name)) {
+    R.тропа = создатТропу(T, разделыКурсов)
+    hall.add(R.тропа.группа)
+  }
   if (R.name === 'Клуб' || R.name === 'Онлайн' || R.name === 'Вдвоём') {
     setupStage(R)
     guest(5, 5.72, 41.84, 0, true)
@@ -619,6 +746,15 @@ function animateRooms(now, dt) {
     if (R.hall.visible && !R.populated) {
       populate(R)
       R.populated = true
+    }
+    if (R.hall.visible && R.хозяин) оживитХозяина(R, pos, now, dt)
+    if (R.hall.visible && R.тропа) {
+      const метка = версияПути + ':' + lastLesson[0]
+      if (R.тропа.метка !== метка) {
+        R.тропа.метка = метка
+        R.тропа.обновит(состоянияТем(), lastLesson[0])
+      }
+      R.тропа.оживит(now)
     }
     if (R.hall.visible)
       R.items.forEach((m, j) => {
@@ -1170,9 +1306,10 @@ function openStand() {
   unlock()
   active = t.R
   panel.showModal()
+  встретит(active)
   if (t.course != null) {
     let j = t.course
-    numbers(j)
+    темаПути(j)
   } else if (t.watch) {
     if (currentTable() && t.x < 0) live(currentTable().id)
     else watchDemo()
@@ -1188,6 +1325,7 @@ panel.onclose = () => {
   netView = null
   liveSelected = ''
   stopVoice()
+  ведущий.скрыт()
   refreshClock = () => {}
   unlock()
   active = null
@@ -1293,9 +1431,33 @@ function screen(title, desc) {
   $('tag').textContent = 'ЭТАЖ ' + (active.l + 1) + '   /   ' + active.name.toUpperCase()
   add('h2', title)
   if (desc) add('p', desc)
+  const слова = репликаЭкрана(title)
+  if (слова && performance.now() > молчит) ведущий.сказат(слова)
 }
 const action = (t, f) => add('button', t, f),
   back = () => action('‹   К стенду', home)
+const ведущий = создатВедущего({
+  T,
+  панел: panel,
+  облик: (и) => (chars[и] || chars[0]).clone(),
+  портреты: portraits,
+  слабое: слабоеУстройство,
+  плоский: !!r.draw,
+})
+let молчит = 0
+function встретит(R) {
+  const х = R && хозяин(R.name)
+  if (!х) return ведущий.скрыт()
+  ведущий.показат(х, { привет: х.привет, снова: х.снова, ключ: R.name })
+  молчит = performance.now() + 700
+}
+function сменаХозяина(комната) {
+  const х = хозяин(комната)
+  if (!х || !panel.open || !ведущий.кто || active?.name !== 'Клуб' || ведущий.кто.имя === х.имя)
+    return
+  ведущий.показат(х, { привет: х.привет, снова: х.снова, ключ: комната })
+  молчит = performance.now() + 700
+}
 const lessons = [
   [
     'Итальянская партия',
@@ -1464,6 +1626,7 @@ function directory(l) {
   action('В разделы', lounge)
 }
 function lounge() {
+  сменаХозяина('Клуб')
   screen('Играть', 'Ход Конём   ·   Быстрый выбор')
   panel.classList.add('academy')
   banner('Твой шахматный клуб', 'Выбери игру или продолжи обучение')
@@ -1529,6 +1692,11 @@ function training(i, coach) {
   function announce() {
     show()
     speak(coach, lastNote)
+    ведущий.сказат(
+      [lastNote.text, lastNote.tip].filter(Boolean).join(' '),
+      lastNote.kind || 'info',
+      log.length < 2 ? 'привет' : настрой(lastNote.kind),
+    )
   }
   function variation(fen, info) {
     let line = new Chess(fen),
@@ -1785,15 +1953,18 @@ function training(i, coach) {
     action('Выбрать тренера', trainers)
     return grid
   }
-  comment(
-    friendly
-      ? 'Привет! Я Алия. Играй белыми, а я подскажу, как улучшить ход.'
-      : 'Я Павел. Начинайте белыми. После каждого хода разберём позицию.',
-  )
+  if (ведущий.кто) ведущий.показат(ТРЕНЕРЫ[i ? 1 : 0])
+  comment(ТРЕНЕРЫ[i ? 1 : 0].привет)
   announce()
 }
 function trainers() {
   stopVoice()
+  if (ведущий.кто && ведущий.показат(хозяин('Тренер')))
+    ведущий.сказат(
+      'Выбери тренера: я подсказываю мягко, а Павел разбирает строго.',
+      'info',
+      'привет',
+    )
   screen('Игра с тренером', 'Разбор каждого хода · Подсказки на доске')
   panel.classList.add('academy')
   banner('Тренировочный зал', 'Ход, совет и возможность переиграть')
@@ -2799,6 +2970,7 @@ function live(id) {
   )
 }
 function friends() {
+  сменаХозяина('Друзья')
   if (net.online && !state && !net.school) {
     lobby('Друзья школы', 'Войди в аккаунт школы и нажми «Войти во дворец».')
     action('К выбору персонажа', () => panel.close())
@@ -2807,7 +2979,7 @@ function friends() {
   visit(() => people(net.online ? 'Мои друзья' : 'Здесь'))
 }
 const avatars = new Map()
-const жители = создатЖителей(Math.random, trees, [], chars.length)
+const жители = создатЖителей(Math.random, trees, именаХозяев(), chars.length)
 let звалЖитель = 0
 function житель(ж) {
   lobby('Карточка игрока', 'В зале · этаж 1')
@@ -2856,7 +3028,14 @@ function updatePlayers(now, dt) {
   if (!звалЖитель && now - began > 22000 && !panel.open) {
     звалЖитель = 1
     const зовет = жители[Math.floor(Math.random() * жители.length)]
-    hint(зовет.name + (зовет.роль === 'шахматы' ? ' зовёт сыграть в шахматы' : зовет.роль === 'бой' ? ' зовёт в воздушный бой' : ' зовёт на гонки'))
+    hint(
+      зовет.name +
+        (зовет.роль === 'шахматы'
+          ? ' зовёт сыграть в шахматы'
+          : зовет.роль === 'бой'
+            ? ' зовёт в воздушный бой'
+            : ' зовёт на гонки'),
+    )
   }
   const гости = state.users.filter((p) => p.online && p.id !== state.me)
   for (const p of гости) {
@@ -2898,7 +3077,11 @@ function updatePlayers(now, dt) {
     показано++
     const { body, shadow, title, sub, tag } = item,
       own = p.id === state.me
-    const dest = new V(p.x, p.y, p.z + 0.034),
+    const dest = new V(
+        p.x,
+        p.y,
+        p.z + 0.034 + (p.z % 8 < 0.01 ? подъемВМире(p.x, p.y, Math.round(p.z / 8)) : 0),
+      ),
       gap = body.position.distanceTo(dest),
       точно = !!p0.плавно || p.id < 0
     const новый = !item.placed
@@ -2910,7 +3093,10 @@ function updatePlayers(now, dt) {
     body.visible = shadow.visible = !own
     shadow.position.set(body.position.x, body.position.y, Math.floor(p.z / 8) * 8 + 0.052)
     const emote = p.emote || '',
-      wave = emote === 'Привет!' || emote === 'Радость' || (p.id < 0 && !идет && dist < 3 && sin(now * 0.0016 + p.id) > 0.55)
+      wave =
+        emote === 'Привет!' ||
+        emote === 'Радость' ||
+        (p.id < 0 && !идет && dist < 3 && sin(now * 0.0016 + p.id) > 0.55)
     const limbsOf = own ? hero.children : body.children
     let index = 0
     for (let part of limbsOf)
@@ -3275,8 +3461,13 @@ function banner(title, caption) {
   return box
 }
 function courses() {
-  screen('Темы задач', '4 раздела · выбери тему, затем уровень или номер')
+  сменаХозяина('Обучение')
+  screen('Темы задач', '4 раздела · темы открываются по порядку')
   panel.classList.add('academy')
+  const доступ = темыОткрыты(
+    progress,
+    COURSES.map((_, j) => amount(j)),
+  )
   let [i, k] = lastLesson
   let box = banner(
     COURSES[i].title,
@@ -3288,10 +3479,10 @@ function courses() {
     COURSES.forEach((c, j) => {
       if (c.section === section.id)
         row(
-          String(j + 1),
+          доступ[j] ? String(j + 1) : '🔒',
           c.title,
           (progress[j]?.length || 0) + ' / ' + amount(j) + '   ·   ' + c.description,
-          () => numbers(j),
+          () => темаПути(j),
           ['#cdeedc', '#fee1a2', '#deecff', '#dfd8fb'][j % 4],
         )
     })
@@ -3414,17 +3605,155 @@ function numbers(i, stage = Math.floor(current(i) / 20), filter = 'all') {
 function route() {
   courses()
 }
+function темаПути(i) {
+  const размеры = COURSES.map((_, j) => amount(j)),
+    открыты = темыОткрыты(progress, размеры)
+  if (открыты[i]) return путь(i)
+  const прежняя = COURSES[i - 1],
+    первый = сводка(progress[i - 1], размеры[i - 1]).уровни[0]
+  screen(COURSES[i].title, 'Тема ' + (i + 1) + ' пока закрыта')
+  panel.classList.add('academy')
+  banner(
+    'Сначала тема «' + прежняя.title + '»',
+    'Пройди её первый уровень: реши ' +
+      первый.порог +
+      ' из ' +
+      первый.размер +
+      '. Сейчас решено ' +
+      первый.готово +
+      '.',
+  )
+  ведущий.сказат(
+    'Эта тема откроется, когда пройдёшь первый уровень темы «' + прежняя.title + '».',
+    'warning',
+    'думает',
+  )
+  const ближняя = открыты.lastIndexOf(true)
+  action('К открытой теме · ' + COURSES[ближняя].title, () => путь(ближняя))
+  action('Свободная тренировка по этой теме', () => numbers(i))
+  action('‹  Задачи', tasks)
+}
+function шагПути(i, номер) {
+  const св = сводка(progress[i], amount(i)),
+    уровен = св.уровни[номер ?? св.текущий],
+    задача = следущая(progress[i], уровен)
+  if (задача < 0) numbers(i, уровен.номер - 1)
+  else exercise(i, задача)
+}
+function путь(i) {
+  const c = COURSES[i],
+    св = сводка(progress[i], amount(i)),
+    тек = св.уровни[св.текущий]
+  screen(
+    c.title,
+    'Путь темы   ·   ★ ' + св.звезд + ' из ' + св.уровни.length * 3 + '   ·   Решено ' + св.решено,
+  )
+  panel.classList.add('academy', 'тропа')
+  const box = banner(
+    'Уровень ' + тек.номер + '   ·   ' + тек.готово + ' из ' + тек.размер,
+    правило(тек),
+  )
+  add('button', 'Продолжить', () => шагПути(i), box)
+  const карта = add('div')
+  карта.className = 'тропаКарта'
+  const { точки, высота } = тропа(св.уровни.length)
+  карта.style.height = высота + 'px'
+  const пространство = 'http://www.w3.org/2000/svg',
+    рисунок = document.createElementNS(пространство, 'svg')
+  рисунок.setAttribute('viewBox', '0 0 100 ' + высота)
+  рисунок.setAttribute('preserveAspectRatio', 'none')
+  for (const [вид, от, до] of [
+    ['впереди', св.текущий, точки.length - 1],
+    ['пройдено', 0, св.текущий],
+  ]) {
+    const линия = document.createElementNS(пространство, 'polyline')
+    линия.setAttribute(
+      'points',
+      точки
+        .slice(от, до + 1)
+        .map((т) => т.x + ',' + т.y)
+        .join(' '),
+    )
+    линия.setAttribute('class', вид)
+    рисунок.append(линия)
+  }
+  карта.append(рисунок)
+  let здесь = null
+  св.уровни.forEach((у, н) => {
+    const узел = add(
+      'button',
+      '',
+      () => {
+        if (у.открыт) return шагПути(i, н)
+        const нужен = св.уровни[св.текущий]
+        alertUser(
+          'Сначала пройди уровень ' + нужен.номер + ': реши ' + нужен.порог + ' из ' + нужен.размер,
+        )
+        ведущий.сказат(
+          'Уровень ' + у.номер + ' пока закрыт. ' + правило(нужен),
+          'warning',
+          'думает',
+        )
+      },
+      карта,
+    )
+    узел.className =
+      'узел' +
+      (у.открыт ? '' : ' закрыт') +
+      (у.пройден ? ' пройден' : '') +
+      (н === св.текущий ? ' текущий' : '') +
+      (точки[н].x > 50 ? ' слева' : ' справа')
+    узел.style.left = точки[н].x + '%'
+    узел.style.top = точки[н].y + 'px'
+    узел.style.setProperty('--доля', String(у.готово / у.размер))
+    add('b', у.открыт ? String(у.номер) : '🔒', null, узел)
+    add('i', '★'.repeat(у.звезды) + '☆'.repeat(3 - у.звезды), null, узел)
+    add('small', у.открыт ? у.готово + ' / ' + у.размер : 'Уровень ' + у.номер, null, узел)
+    узел.setAttribute(
+      'aria-label',
+      'Уровень ' +
+        у.номер +
+        (у.открыт
+          ? ', решено ' + у.готово + ' из ' + у.размер + ', звёзд ' + у.звезды
+          : ', закрыт'),
+    )
+    if (н === св.текущий) здесь = узел
+  })
+  const кнопки = add('div')
+  кнопки.className = 'toolrow controls'
+  add('button', 'Все номера', () => numbers(i, св.текущий), кнопки)
+  add('button', 'Все темы', courses, кнопки)
+  action('‹  Задачи', tasks)
+  здесь?.scrollIntoView({ block: 'center' })
+}
 function tasks() {
+  сменаХозяина('Задачи')
   screen('Решать задачи', '21 тема  ·  8 400 позиций')
   panel.classList.add('academy')
   let [i, k] = lastLesson,
     day = Math.floor(Date.now() / 86400000)
+  const св = сводка(progress[i], amount(i)),
+    тек = св.уровни[св.текущий]
   let box = banner(
     COURSES[i].title,
-    'Уровень ' + (Math.floor(k / 20) + 1) + '   ·   Задача ' + (k + 1) + ' / ' + amount(i),
+    'Путь   ·   Уровень ' +
+      тек.номер +
+      '   ·   ' +
+      тек.готово +
+      ' из ' +
+      тек.размер +
+      '   ·   ★ ' +
+      св.звезд,
   )
-  add('button', 'Продолжить путь', () => exercise(i, k), box)
-  row('▦', 'Выбрать номер', '20 уровней по 20 задач', () => numbers(i), '#ffe2a6')
+  add('button', 'Продолжить путь', () => шагПути(i), box)
+  row('➜', 'Карта пути', 'Уровни, звёзды и что откроется дальше', () => путь(i), '#c9f0d8')
+  row(
+    '▦',
+    'Выбрать номер',
+    'Последняя задача № ' + (k + 1) + '  ·  20 уровней по 20',
+    () => numbers(i),
+    '#ffe2a6',
+  )
   row('♜', 'Обучение по темам', '21 курс · 4 раздела', courses, '#b8d4ff')
   row(
     '▣',
@@ -3516,6 +3845,11 @@ function exercise(i, k, rush) {
     if (a.lan !== moves[j] && !g.isCheckmate()) {
       g.undo()
       msg = 'Попробуй другое продолжение'
+      ведущий.сказат(
+        'Не то. Посмотри, какие фигуры под ударом, и попробуй другое продолжение.',
+        'error',
+        'нет',
+      )
       if (rush) {
         if (--rush.lives === 0) return finish()
       } else mark()
@@ -3526,14 +3860,18 @@ function exercise(i, k, rush) {
     if (j >= moves.length || g.isCheckmate()) {
       won = true
       msg = g.isCheckmate() ? 'Верно! Мат.' : 'Задача решена!'
+      let итог = null
       if (rush) rush.score++
       else {
+        const до = сводка(progress[i], list.length)
         let group = (progress[i] ??= [])
         if (!group.includes(k)) {
           group.push(k)
           solved++
           save()
           pref('progress', progress)
+          версияПути++
+          итог = исход(до, сводка(group, list.length))
         }
         retry[i] = (retry[i] || []).filter((n) => n !== k)
         pref('retry', retry)
@@ -3546,7 +3884,15 @@ function exercise(i, k, rush) {
         lastLesson = [i, positions[i]]
         pref('last', lastLesson)
       }
+      const новост = обУровне(итог, course.title)
+      if (новост) msg = новост
+      ведущий.сказат(
+        новост || (g.isCheckmate() ? 'Мат! Отличное решение.' : 'Решено! Так держать.'),
+        'good',
+        новост ? 'радост' : 'да',
+      )
     } else {
+      ведущий.сказат('Верно! Теперь найди следующий ход.', 'good', 'да')
       g.move(uci(moves[j++]))
       if (!rush) {
         pending[key] = j
@@ -3600,6 +3946,7 @@ function exercise(i, k, rush) {
         action('Тема пройдена · Выбрать другую', courses)
       else if (won)
         action('Следующая задача · № ' + (positions[i] + 1), () => exercise(i, positions[i]))
+      if (won) action('Карта пути · уровень ' + (Math.floor(k / 20) + 1), () => путь(i))
       let tools = add('div')
       tools.className = 'toolrow controls'
       if (!won)
@@ -3610,6 +3957,11 @@ function exercise(i, k, rush) {
             hint = true
             sel = moves[j].slice(0, 2)
             msg = 'Посмотри на поле ' + moves[j].slice(2, 4)
+            ведущий.сказат(
+              'Подсказка: посмотри на поле ' + moves[j].slice(2, 4) + '.',
+              'warning',
+              'думает',
+            )
             show()
           },
           tools,
@@ -4031,6 +4383,7 @@ $('quick').onclick = () => {
   unlock()
   active = rooms[6]
   panel.showModal()
+  встретит(active)
   lounge()
 }
 $('map').onclick = () => {
@@ -4040,8 +4393,10 @@ $('map').onclick = () => {
   directory(level)
 }
 $('short').onclick = $('quick').onclick
+let подъем = 0
 function frame(now) {
   let dt = min(0.135, (now - last) / 1000)
+  const кадрДт = dt
   last = now
   if (arc.active() || panel.open || !playing || document.hidden || $('flight') || $('racing'))
     return requestAnimationFrame(frame)
@@ -4057,18 +4412,20 @@ function frame(now) {
       tick(d)
       dt -= d
     }
+    const подъемЦель = stair < 0 ? подъемВМире(x, y, level) : 0
+    подъем += (подъемЦель - подъем) * min(1, кадрДт * 11)
     contact.visible = stair < 0
-    contact.position.set(x, y, z + 0.05)
+    contact.position.set(x, y, z + 0.05 + подъем)
     contact.material.opacity = 1 - jump * 0.5
     proximity()
-    hero.position.set(x, y, z + jump + 0.022)
+    hero.position.set(x, y, z + jump + 0.022 + подъем)
     hero.rotation.z = face
     $('floor').textContent = stair < 0 ? level + 1 + ' этаж' : stair + 1 + ' ↔ ' + (stair + 2)
     sh.uniforms.player.value.set(x, y)
     const inside = min(1, max(0, (hypot(x, y) - 24) / 2.5)),
       tilt = min(1.03, pitch + (wide ? 0.32 + 0.11 * inside : 0.32 * inside)),
       offset = wide ? (c.aspect < 1 ? 0.15 : 0.29) : inside * 0.235
-    const p = new V(x, y, z + 1.44 + jump * 0.66)
+    const p = new V(x, y, z + 1.44 + jump * 0.66 + подъем)
     const target = new V(sin(yaw - offset) * cos(tilt), cos(yaw - offset) * cos(tilt), -sin(tilt))
     let dist = wide ? (c.aspect < 1 ? 6.15 : 5.65) : c.aspect < 1 ? 5.4 : 4.55
     if (inside > 0 && cos(yaw + local(x, y, level).R.v) > 0.68)
