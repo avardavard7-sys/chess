@@ -1,4 +1,5 @@
 import { schoolDirectory } from './school.js'
+import { создатЛавку, рейтингШколы } from './лавка.js'
 import { googleReturn, selectGoogle, completeGoogle } from './google.js'
 import { createBrowserClient } from '@supabase/ssr'
 import { connection as offline } from './offline-link.js'
@@ -70,6 +71,8 @@ export function connection() {
   const callback = googleReturn()
   const db = createBrowserClient(URL_SCHOOL, PUBLIC_KEY, { auth: { flowType: 'pkce' } })
   const api = {}
+  api.лавка = создатЛавку(db, () => session?.user?.id || null)
+  api.рейтингШколы = (сколко) => рейтингШколы(db, сколко)
   const pos = new Map(),
     subs = new Map(),
     гладкие = new Сглаживание(),
@@ -127,7 +130,8 @@ export function connection() {
       .on('broadcast', { event: 'sync' }, ({ payload }) => {
         if (!Number.isSafeInteger(payload?.rev) || payload.rev <= desired) return
         desired = payload.rev
-        const занят = view?.arena || view?.games.some((g) => !g.end && (g.w === view.me || g.b === view.me))
+        const занят =
+          view?.arena || view?.games.some((g) => !g.end && (g.w === view.me || g.b === view.me))
         const вЗале = view?.users.filter((p) => p.online).length || 1
         срокЧтения = performance.now() + (занят ? 0 : Math.random() * Math.min(1400, вЗале * 28))
       })

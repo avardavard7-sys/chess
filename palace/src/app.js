@@ -13,7 +13,8 @@ import {
   высотаКурса,
   подъемПути,
 } from './путь.js'
-import { создатУбранство, создатТропу, нарисоватДоску } from './убранство.js'
+import { создатУбранство, создатТропу, нарисоватДоску, создатДвер } from './убранство.js'
+import { НЕТ_ДОСТУПА, кнопкаПокупки, местаВитрины, ближнееМесто } from './лавка.js'
 import { skin, logo, portraits, loadWorld } from './assets.js'
 import { compactHall, liteGame } from './compact.js'
 import { launchRace } from './race.js'
@@ -476,8 +477,7 @@ function lettering(parent, label, u, d, z, w, h, turn = 0) {
   parent.add(m)
   return m
 }
-const catalog = ['Рюкзак', 'Книги', 'Кубок', 'Пешка', 'Рюкзак'],
-  prices = [650, 250, 550, 320, 650]
+const отделкаДверей = [-1, 1].map((сторона) => создатДвер(T, сторона))
 function newPart(parent, key) {
   let m = atelierMeshes[key].clone()
   parent.add(m)
@@ -502,6 +502,7 @@ for (let R of rooms) {
   R.items = []
   newPart(root, 'portal')
   R.leaves = [-1, 1].map((a) => newPart(root, 'leaf' + a))
+  R.leaves.forEach((створка, и) => створка.add(new T.Mesh(отделкаДверей[и], solid)))
   lettering(root, R.name, 0, 24.685, 5.92, 8.25, 1.6)
   lettering(root, R.i === 17 ? '✈' : R.i === 16 ? '⚑' : '♞', 0, 24.675, 6.72, 2.7, 0.65)
   let hall = (R.hall = new T.Group())
@@ -666,8 +667,9 @@ function populate(R) {
     guest(4, 10.1, 35.12, pi / 2)
   }
   if (R.l < 2) {
-    const убранство = создатУбранство(T, R.name, R.mode)
-    hall.add(new T.Mesh(убранство.геометрия, solid))
+    const убранство = создатУбранство(T, R.name, R.mode),
+      обстановка = new T.Mesh(убранство.геометрия, solid)
+    hall.add(обстановка)
     R.blocks.push(...убранство.блоки)
     const рисунок =
       R.mode === 'shop' || ['Клуб', 'Онлайн', 'Вдвоём'].includes(R.name)
@@ -688,6 +690,7 @@ function populate(R) {
       hall.add(рама, табло)
     }
   }
+  if (R.mode === 'shop') R.витрина = создатВитрину(hall)
   const свой = хозяин(R.name)
   if (свой) {
     const тело = chars[свой.облик].clone(),
@@ -748,6 +751,7 @@ function animateRooms(now, dt) {
       R.populated = true
     }
     if (R.hall.visible && R.хозяин) оживитХозяина(R, pos, now, dt)
+    if (R.hall.visible && R.витрина) обновитВитрину(R.витрина)
     if (R.hall.visible && R.тропа) {
       const метка = версияПути + ':' + lastLesson[0]
       if (R.тропа.метка !== метка) {
@@ -788,6 +792,27 @@ crowns.forEach((a, i) => {
   }
 })
 s.add(leaves)
+if (!слабоеУстройство) {
+  const пышные = new T.InstancedMesh(geo.floret, materials['Листва.002'], crowns.length * 9)
+  crowns.forEach((a, i) => {
+    for (let j = 0; j < 9; j++) {
+      const t = j * 2.4 + i * 1.7 + 1.1,
+        высота = j / 4.5 - 0.72,
+        радиус = Math.sqrt(max(0, 1 - высота * высота)) * 1.28
+      пышные.setMatrixAt(
+        i * 9 + j,
+        a
+          .clone()
+          .multiply(
+            new T.Matrix4()
+              .makeScale(0.5, 0.42, 0.5)
+              .setPosition(радиус * cos(t), радиус * sin(t), высота * 1.3 + 0.55),
+          ),
+      )
+    }
+  })
+  s.add(пышные)
+}
 
 const floor = new Reflector(geo[data.box], {
   textureWidth: small ? 384 : 640,
@@ -1152,11 +1177,22 @@ function targetAction() {
         return { R, course: j, label: j + 1 + ' · ' + COURSES[j].title, x: cx, y: cy }
     }
   }
+  if (R.витрина && (abs(u) > (d < 32 ? 5.5 : 7.8) || d > 41.8)) {
+    const место = ближнееМесто(R.витрина.места, u, d)
+    if (место)
+      return {
+        R,
+        label: 'Приз · ' + место.товар.name + ' · ' + место.товар.price + ' 🪙',
+        приз: место.товар,
+        x: место.u,
+        y: место.d,
+      }
+  }
   let item = R.items.findIndex((m) => hypot(u - m.position.x, d - m.position.y) < 3.25)
   if (item >= 0)
     return {
       R,
-      label: catalog[item] + ' · ' + prices[item] + ' ◉',
+      label: 'Витрина призов',
       item,
       x: R.items[item].position.x,
       y: R.items[item].position.y,
@@ -1217,79 +1253,232 @@ function proximity() {
   }
 }
 let active, tap
-let purse = 2400,
-  inventory = []
-try {
-  let list = JSON.parse(localStorage.hkShowcase || '[]')
-  for (let i of list)
-    if (prices[i] && purse >= prices[i]) {
-      inventory.push(i)
-      purse -= prices[i]
+const фотоЛавки = new Map()
+function фотоТовара(адрес, готово) {
+  let запис = фотоЛавки.get(адрес)
+  if (!запис) {
+    запис = { картинка: new Image(), готова: false, ждут: [] }
+    фотоЛавки.set(адрес, запис)
+    запис.картинка.crossOrigin = 'anonymous'
+    запис.картинка.referrerPolicy = 'no-referrer'
+    запис.картинка.onload = () => {
+      запис.готова = true
+      for (const дело of запис.ждут.splice(0)) дело()
     }
-} catch {}
-function buy(i) {
-  screen(catalog[i], 'Демонстрационная витрина · ' + prices[i] + ' ◉')
-  let preview = add('canvas')
-  preview.width = 340
-  preview.height = 158
-  preview.style = 'position:static;display:block;max-width:100%;margin:auto'
-  let q = preview.getContext('2d')
-  let scene = new T.Scene(),
-    cam = new T.PerspectiveCamera(34, 340 / 158, 0.01, 25),
-    model = active.items[i].clone()
-  model.position.set(0, 0, 0)
-  scene.add(model)
-  let bounds = new T.Box3().setFromObject(model),
-    mid = bounds.getCenter(new V())
-  scene.environment = s.environment
-  scene.add(sky.clone(), sun.clone())
-  cam.position.set(0, -3.61, mid.z + 0.51)
-  cam.lookAt(mid)
-  let renderer = (previewRenderer ??= new T.WebGLRenderer({ alpha: true, antialias: true }))
-  renderer.setSize(340, 158)
-  function spin(now) {
-    if (!preview.isConnected || !panel.open) return
-    model.rotation.z = now * 0.00085
-    renderer.render(scene, cam)
-    q.clearRect(0, 0, 340, 158)
-    q.drawImage(renderer.domElement, 0, 0)
-    requestAnimationFrame(spin)
+    запис.картинка.src = адрес
   }
-  requestAnimationFrame(spin)
-  schoolPage('Магазин школы за коины', '/shop')
-  add('p', 'Учебный баланс ' + purse + ' ◉. Монеты школы не списываются.')
-  if (purse >= prices[i])
-    action('Купить за ' + prices[i] + ' ◉', () => {
-      screen(
-        'Подтвердить покупку?',
-        catalog[i] + '   ·   Останется ' + (purse - prices[i]) + ' ◉ на учебном балансе.',
+  if (!запис.готова && готово) запис.ждут.push(готово)
+  return запис.готова ? запис.картинка : null
+}
+function рисоватМесто(м) {
+  const п = м.холст.getContext('2d'),
+    т = м.товар
+  п.fillStyle = т ? '#fffaf0' : '#103d32'
+  п.fillRect(0, 0, 256, 320)
+  п.textAlign = 'center'
+  п.textBaseline = 'middle'
+  const фото = т?.images[0] ? фотоТовара(т.images[0], () => м.товар === т && рисоватМесто(м)) : null
+  if (фото) {
+    const доля = Math.max(256 / фото.width, 232 / фото.height),
+      ш = 256 / доля,
+      в = 232 / доля
+    п.drawImage(фото, (фото.width - ш) / 2, (фото.height - в) / 2, ш, в, 0, 0, 256, 232)
+  } else {
+    п.fillStyle = т ? '#e9dcc0' : '#0c2f27'
+    п.fillRect(0, 0, 256, 232)
+    п.fillStyle = '#d9a441'
+    п.font = '130px serif'
+    п.fillText('♞', 128, 120)
+  }
+  п.fillStyle = т ? '#173a30' : '#ffe39c'
+  п.font = 'bold 24px system-ui, sans-serif'
+  п.fillText(т ? т.name : 'Скоро приз', 128, 256, 236)
+  if (т) {
+    п.fillStyle = '#103d32'
+    п.fillRect(48, 276, 160, 36)
+    п.fillStyle = '#ffd35a'
+    п.font = 'bold 22px system-ui, sans-serif'
+    п.fillText(т.price + ' коинов', 128, 295, 150)
+  }
+  м.карта.needsUpdate = true
+}
+function создатВитрину(hall) {
+  const места = местаВитрины()
+  for (const м of места) {
+    м.холст = document.createElement('canvas')
+    м.холст.width = 256
+    м.холст.height = 320
+    м.карта = new T.CanvasTexture(м.холст)
+    м.карта.colorSpace = T.SRGBColorSpace
+    м.товар = null
+    const узел = new T.Group(),
+      рама = new T.Mesh(new T.BoxGeometry(1.76, 0.07, 2.16), materials['Латунь']),
+      лист = new T.Mesh(
+        new T.PlaneGeometry(1.62, 2.02),
+        new T.MeshBasicMaterial({ map: м.карта, toneMapped: false }),
       )
-      action('Подтвердить', () => {
-        if (purse < prices[i]) return
-        purse -= prices[i]
-        inventory.push(i)
-        try {
-          localStorage.hkShowcase = JSON.stringify(inventory)
-        } catch {}
-        screen('Добавлено в коллекцию', catalog[i] + '   ·   Осталось ' + purse + ' ◉')
-        action('Моя коллекция', collection)
-        action('К витрине', showcase)
-      })
-      action('Отмена', () => buy(i))
-    })
-  else add('p', 'На учебном балансе не хватает монет.')
-  action('Все товары', showcase)
+    рама.position.y = 0.045
+    лист.rotation.x = pi / 2
+    узел.add(рама, лист)
+    узел.position.set(м.u, м.d, м.z)
+    узел.rotation.z = м.поворот
+    hall.add(узел)
+    рисоватМесто(м)
+  }
+  return { места, версия: -1, спрошено: -1e9 }
 }
-let previewRenderer
-function collection() {
-  screen('Моя коллекция', inventory.map((i) => catalog[i]).join(' · ') || 'Покупок пока нет')
-  action('К витрине', showcase)
+function обновитВитрину(в) {
+  const лавка = net.лавка
+  if (!лавка) return
+  const сейчас = performance.now()
+  if (сейчас - в.спрошено > 30000) {
+    в.спрошено = сейчас
+    лавка.загрузит()
+  }
+  if (в.версия === лавка.версия) return
+  в.версия = лавка.версия
+  в.места.forEach((м, и) => {
+    const т = лавка.товары[и] || null
+    if (м.товар?.id === т?.id && м.товар?.price === т?.price && м.товар?.name === т?.name) return
+    м.товар = т
+    рисоватМесто(м)
+  })
 }
-function showcase() {
-  screen('Магазин', 'Демонстрационный каталог · ' + purse + ' ◉')
-  schoolPage('Магазин школы за коины', '/shop')
-  catalog.slice(0, 4).forEach((n, i) => action(n + '   ·   ' + prices[i] + ' ◉', () => buy(i)))
-  action('Моя коллекция', collection)
+function словоЛавки(итог) {
+  if (итог.ok)
+    return ведущий.сказат(
+      'Поздравляю с призом! Забрать его можно у администратора школы.',
+      'good',
+      'радост',
+    )
+  if (итог.вид === 'доступ')
+    return ведущий.сказат(
+      'Покупать могут только ученики школы. Подойди к администратору — он откроет доступ.',
+      'warning',
+      'думает',
+    )
+  if (итог.вид === 'монеты')
+    return ведущий.сказат(
+      'Пока не хватает коинов. Заработай ещё и возвращайся!',
+      'warning',
+      'думает',
+    )
+  ведущий.сказат(итог.текст, 'error', 'нет')
+}
+function showcase(сообщение = '') {
+  const лавка = net.лавка
+  screen('Магазин', 'Призы школы за коины')
+  panel.classList.add('academy', 'лавка')
+  content.dataset.лавка = 'список'
+  if (!лавка) {
+    add('p', 'Магазин работает в общем зале. Войди в сеть, чтобы увидеть призы и свои коины.')
+    schoolPage('Магазин школы за коины', '/shop')
+    return
+  }
+  лавка.загрузит().then(() => {
+    if (
+      panel.open &&
+      content.dataset.лавка === 'список' &&
+      content.dataset.версия !== String(лавка.версия)
+    )
+      showcase(сообщение)
+  })
+  content.dataset.версия = String(лавка.версия)
+  if (!лавка.готова) {
+    add('div', 'Загружаем призы…').className = 'status'
+    return
+  }
+  if (лавка.ошибка) {
+    add('p', 'Не удалось загрузить магазин. Проверь связь.')
+    action('Повторить', () => лавка.загрузит(true).then(() => showcase()))
+  }
+  const баланс = add('div')
+  баланс.className = 'лавкаБаланс'
+  add('span', лавка.вошел ? 'У вас' : 'Войдите в аккаунт, чтобы покупать', null, баланс)
+  if (лавка.вошел) add('b', лавка.монеты + ' 🪙', null, баланс)
+  if (лавка.вошел && !лавка.доступ) {
+    const замок = add('div')
+    замок.className = 'лавкаЗамок'
+    add('strong', '🔒 Нет доступа к покупкам', null, замок)
+    add('span', НЕТ_ДОСТУПА, null, замок)
+  }
+  if (сообщение) add('div', сообщение).className = 'status success'
+  const сетка = add('div')
+  сетка.className = 'лавкаСетка'
+  for (const т of лавка.товары) {
+    const карточка = add('button', '', () => товарЛавки(т), сетка)
+    карточка.className = 'лавкаТовар'
+    const знак = add('span', '♞', null, карточка)
+    знак.className = 'лавкаКадр'
+    if (т.images[0]) {
+      const фото = add('img', '', null, знак)
+      фото.alt = ''
+      фото.loading = 'lazy'
+      фото.referrerPolicy = 'no-referrer'
+      фото.onerror = () => фото.remove()
+      фото.src = т.images[0]
+    }
+    add('strong', т.name, null, карточка)
+    add('em', т.price + ' 🪙', null, карточка)
+  }
+  if (!лавка.товары.length && !лавка.ошибка) add('p', 'Призы скоро появятся.')
+  else add('div', 'Призов в магазине · ' + лавка.товары.length).className = 'legend'
+  schoolPage('Магазин на сайте школы', '/shop')
+}
+function товарЛавки(т, кадр = 0, ответ = null, покупает = false) {
+  const лавка = net.лавка
+  if (!лавка) return showcase()
+  screen(т.name, 'Приз школы   ·   ' + т.price + ' 🪙')
+  panel.classList.add('academy', 'лавка')
+  content.dataset.лавка = 'товар:' + т.id
+  const рама = add('div')
+  рама.className = 'лавкаФото'
+  if (т.images.length) {
+    const фото = add('img', '', null, рама)
+    фото.alt = т.name
+    фото.referrerPolicy = 'no-referrer'
+    фото.src = т.images[кадр]
+    if (т.images.length > 1) {
+      add(
+        'button',
+        '‹',
+        () => товарЛавки(т, (кадр + т.images.length - 1) % т.images.length, ответ),
+        рама,
+      ).className = 'назад'
+      add('button', '›', () => товарЛавки(т, (кадр + 1) % т.images.length, ответ), рама).className =
+        'вперед'
+      add('small', кадр + 1 + ' / ' + т.images.length, null, рама)
+    }
+  } else add('span', '♞', null, рама)
+  if (т.description) add('p', т.description)
+  if (лавка.вошел) {
+    const свои = add('div', 'У вас: ' + лавка.монеты + ' 🪙')
+    свои.className = 'лавкаСвои ' + (лавка.монеты >= т.price ? 'хватает' : 'мало')
+  }
+  if (ответ) add('div', ответ.текст).className = 'лавкаОтвет ' + (ответ.ok ? 'куплено' : ответ.вид)
+  const вид = кнопкаПокупки(лавка, т, покупает)
+  async function покупка() {
+    товарЛавки(т, кадр, null, true)
+    const итог = await лавка.купит(т)
+    словоЛавки(итог)
+    if (!panel.open || content.dataset.лавка !== 'товар:' + т.id) return
+    if (итог.ok) return showcase(итог.текст)
+    if (итог.вид === 'нет')
+      return лавка.загрузит(true).then(() => panel.open && showcase(итог.текст))
+    товарЛавки(т, кадр, итог)
+  }
+  const кнопка = action(вид.текст, () => {
+    if (!лавка.доступ) return покупка()
+    screen('Подтвердить покупку?', '«' + т.name + '»   ·   ' + т.price + ' 🪙')
+    panel.classList.add('academy', 'лавка')
+    content.dataset.лавка = 'товар:' + т.id
+    add('p', 'После покупки останется ' + (лавка.монеты - т.price) + ' 🪙.')
+    action('Подтвердить', покупка)
+    action('Отмена', () => товарЛавки(т, кадр))
+  })
+  кнопка.disabled = вид.выключена
+  кнопка.classList.add('лавкаКупит')
+  action('‹  Все призы', () => showcase())
 }
 function openStand() {
   let t = targetAction()
@@ -1314,7 +1503,8 @@ function openStand() {
     if (currentTable() && t.x < 0) live(currentTable().id)
     else watchDemo()
   } else if (t.shelf) showcase()
-  else if (t.item != null) buy(t.item)
+  else if (t.приз) товарЛавки(t.приз)
+  else if (t.item != null) showcase()
   else if (active.name === 'Задачи') tasks()
   else home()
 }
@@ -1427,6 +1617,7 @@ function screen(title, desc) {
   panel.classList.remove('match', 'trail', 'focus', 'academy', 'numbers', 'training', 'challenge')
   refreshClock = () => {}
   panel.scrollTop = 0
+  delete content.dataset.лавка
   content.replaceChildren()
   $('tag').textContent = 'ЭТАЖ ' + (active.l + 1) + '   /   ' + active.name.toUpperCase()
   add('h2', title)
@@ -4273,6 +4464,29 @@ function home() {
         'Завершённые открытые партии за последний час. Рейтинг Эло школы не меняется.',
       )
       schoolPage('Рейтинг школы', '/leaderboard')
+      if (net.рейтингШколы) {
+        const блок = add('div')
+        блок.className = 'рейтингШколы'
+        add('h3', 'Рейтинг школы · Эло', null, блок)
+        const ждет = add('p', 'Загружаем…', null, блок)
+        net
+          .рейтингШколы(20)
+          .then((ряды) => {
+            if (!блок.isConnected) return
+            ждет.remove()
+            for (const с of ряды) {
+              const строка = add('div', '', null, блок)
+              строка.className = 'рейтингСтрока'
+              add('b', ['🥇', '🥈', '🥉'][с.место - 1] || String(с.место), null, строка)
+              add('span', с.имя, null, строка)
+              add('em', с.эло + ' Эло', null, строка)
+            }
+            if (!ряды.length) add('p', 'Пока нет данных.', null, блок)
+          })
+          .catch(() => {
+            if (блок.isConnected) ждет.textContent = 'Не удалось загрузить рейтинг школы.'
+          })
+      }
       const points = new Map()
       for (let g of state.games.filter(
         (g) => g.end && g.public && g.end.indexOf('остановлена') === -1,

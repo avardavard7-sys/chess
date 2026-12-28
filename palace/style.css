@@ -2792,3 +2792,186 @@ dialog #palaceDock .audioButtons {
   left: auto;
   right: calc(100% + 16px);
 }
+.лавкаБаланс {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 10px 0;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #103d32;
+  color: #fff3d2;
+  font-weight: 700;
+}
+.лавкаБаланс b {
+  color: #ffd35a;
+  font-size: 19px;
+}
+.лавкаЗамок {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid #e0a030;
+  background: #fff6de;
+  color: #5b4310;
+  font-size: 14px;
+}
+.лавкаСетка {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+#panel .лавкаСетка button.лавкаТовар {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  text-align: left;
+  border-radius: 18px;
+  background: white;
+  border: 1px solid #0f4a3421;
+  box-shadow: 0 6px 14px #0001;
+}
+.лавкаКадр {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 13px;
+  overflow: hidden;
+  background: linear-gradient(145deg, #f3e7c8, #e4d3a6);
+  color: #c79a3a;
+  font-size: 52px;
+}
+.лавкаКадр img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.лавкаТовар strong {
+  font-size: 14px;
+  line-height: 1.2;
+  color: #173a30;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.лавкаТовар em {
+  font-style: normal;
+  font-weight: 800;
+  color: #b47a0c;
+}
+.лавкаФото {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: min(46dvh, 300px);
+  margin: 10px 0;
+  border-radius: 18px;
+  overflow: hidden;
+  background: linear-gradient(145deg, #f3e7c8, #e4d3a6);
+  color: #c79a3a;
+  font-size: 110px;
+}
+.лавкаФото img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#panel .лавкаФото button {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 22px;
+  background: #ffffffd9;
+}
+#panel .лавкаФото button.назад {
+  left: 8px;
+}
+#panel .лавкаФото button.вперед {
+  right: 8px;
+}
+.лавкаФото small {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #103d32cc;
+  color: white;
+  font-size: 12px;
+}
+.лавкаСвои {
+  margin: 8px 0;
+  font-weight: 700;
+}
+.лавкаСвои.хватает {
+  color: #177a52;
+}
+.лавкаСвои.мало {
+  color: #c0392b;
+}
+.лавкаОтвет {
+  margin: 10px 0;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: #fff1ec;
+  border: 1px solid #d2503a;
+  color: #7c2416;
+  font-size: 14px;
+}
+.лавкаОтвет.доступ,
+.лавкаОтвет.монеты {
+  background: #fff6de;
+  border-color: #e0a030;
+  color: #5b4310;
+}
+#panel button.лавкаКупит:not(:disabled) {
+  background: linear-gradient(135deg, #4ade80, #22c55e);
+  color: #06301d;
+  border: 0;
+  font-size: 17px;
+  padding: 13px;
+}
+#panel button.лавкаКупит:disabled {
+  opacity: 0.6;
+}
+.рейтингШколы {
+  margin: 12px 0;
+}
+.рейтингСтрока {
+  display: grid;
+  grid-template-columns: 38px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 5px 0;
+  border-radius: 13px;
+  background: white;
+  border: 1px solid #0f4a3421;
+}
+.рейтингСтрока b {
+  text-align: center;
+  color: #7a5a12;
+}
+.рейтингСтрока span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.рейтингСтрока em {
+  font-style: normal;
+  font-weight: 700;
+  color: #177a52;
+}
