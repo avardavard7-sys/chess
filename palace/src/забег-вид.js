@@ -40,6 +40,15 @@ const ОФОРМЛЕНИЕ = `
 #забег button.главная{background:linear-gradient(#ffe673,#ffac1a);box-shadow:0 4px 0 #c66210,0 8px 17px #0a1d37a6;color:#18213c;border:1px solid #fff19b;font-size:18px;min-height:50px}
 #забег button.домой{background:none;border:0;box-shadow:none;justify-self:start;padding-left:0;color:#daf4ff}
 @media(max-height:490px){#забег .лист{gap:8px;width:min(44vw,355px)}#забег .лист p{font-size:12px}#забег button.домой{min-height:34px}#забег .лист h2{font-size:32px}}
+@media(orientation:landscape) and (max-height:380px){
+  #забег .лист{gap:6px;width:min(49vw,365px);padding:7px 0}
+  #забег .лист small{font-size:10px;letter-spacing:.1em}
+  #забег .лист p{line-height:1.25}
+  #забег .лист h2{font-size:28px}
+  #забег button.главная{min-height:44px}
+  #забег button.домой{min-height:40px}
+}
+#забег .окно{touch-action:pan-y;overscroll-behavior:contain}
 @media(orientation:portrait){#забег .окно{align-items:flex-end;background:linear-gradient(0deg,#041c34 12%,#072542e8 34%,#08204200 62%)}#забег .лист{width:100%;margin:0 auto;gap:8px}#забег .верх{gap:4px;font-size:12px}#забег .верх .счет{padding:9px 7px;font-size:13px}#забег .лист h2{font-size:39px}}
 `
 export function запуститЗабег({
@@ -253,6 +262,7 @@ export function запуститЗабег({
     камера.aspect = w / h
     камера.fov = камера.aspect < 1 ? Math.min(84, 58 / Math.sqrt(камера.aspect)) : 51
     камера.updateProjectionMatrix()
+    if (забег && !меню.hidden) вид(0)
   }
   function вид(dt) {
     const с = забег || пример,
@@ -466,7 +476,7 @@ export function запуститЗабег({
     частицы.length = 0
     экран(
       'Забег',
-      'Три жизни в бесконечном забеге или погоня на 1 200 м. Обходи вагоны и забегай на крыши по трапам.',
+      'На рекорд — три жизни. Погоня — 1 200 м. На крыши вагонов ведут трапы.',
     )
   }
   function стоп() {
