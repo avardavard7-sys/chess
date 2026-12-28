@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async redirects() {
+    // Keep existing invitations and the approved Google callback URL working.
+    return [{ source: '/palace.html', destination: '/palace', permanent: false }];
+  },
   async headers() {
     return [
       {

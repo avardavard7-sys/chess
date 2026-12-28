@@ -1,5 +1,6 @@
 'use client';
 
+import PalaceEntry from './PalaceEntry';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -312,6 +313,7 @@ export default function ChessComHome() {
 
         {}
         <div className="space-y-3">
+          <PalaceEntry />
           {PLAY_OPTIONS.map(opt => (
             <button key={opt.id} onClick={() => {
               if (opt.id === 'ai') {

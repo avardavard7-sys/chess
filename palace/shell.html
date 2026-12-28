@@ -1,0 +1,78 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><link rel="license" href="/palace-licenses.txt"><title>Ход Конём · Игровой дворец</title><meta name="description" content="Встречай друзей в 3D-дворце школы «Ход Конём». Шахматы, воздушный бой, горное ралли и свободная езда.">
+
+<link rel="stylesheet" href="__PALACE_CSS__"></head>
+<body><section id="menu"><div id="deck"><small>♞　ХОД КОНЁМ</small><h1>Выбери персонажа</h1><div id="cards"></div><button id="enter" disabled>Открываем зал…</button><button id="short" disabled>Шахматы и задачи</button><p id="hint">У двери нажми «Открыть». Зайди и подойди к стенду. Нажми на него или клавишу E. Лестницы по сторонам зала.</p></div></section>
+<section id="hud" hidden><header><button id="profile"><img id="icon"><span>Сменить героя</span></button><div id="floor">1 этаж</div><div id="count">● 0 / 20</div><button id="quality" title="Отражения пола">Блики</button><button id="reset">В центр</button></header><button id="lens" title="Переключить камеру" aria-label="Широкий угол" aria-pressed="true">0,5×</button><button id="follow" title="Автоповорот камеры" aria-label="Автоповорот камеры" aria-pressed="true">Авто</button><div id="tip"></div><footer><div id="stick"><div id="nub"></div></div><button id="run" aria-pressed="false">Бег</button><button id="jump" aria-label="Прыжок">↑</button></footer><button id="map">Карта</button><button id="quick">Играть</button></section>
+
+<button id="use" hidden></button><dialog id="panel"><div id="bar"><small id="tag"></small><button id="close">В зал  ×</button></div><div id="content"></div></dialog>
+<!--
+Copyright (c) 2025, Jeff Hlywa (jhlywa@gmail.com)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+-->
+
+<!-- Chess pieces by Cburnett (Wikimedia Commons, 2006, BSD). Offline engine license:
+MIT License
+
+Copyright (c) 2020 Josef Jadrny
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<script type="module">
+  const enter = document.getElementById('enter')
+  function failed() {
+    enter.textContent = 'Повторить запуск'
+    enter.disabled = false
+    enter.onclick = () => location.reload()
+    document.getElementById('hint').textContent = 'Не удалось открыть дворец. Проверь соединение и обнови страницу.'
+  }
+  const timer = setTimeout(() => {
+    document.getElementById('hint').textContent = 'Загрузка занимает больше времени, чем обычно. Проверь соединение.'
+  }, 45000)
+  try {
+    await import('__PALACE_JS__')
+    document.getElementById('short').disabled = false
+  } catch (error) {
+    console.error(error)
+    failed()
+  } finally {
+    clearTimeout(timer)
+  }
+</script>
+</body></html>

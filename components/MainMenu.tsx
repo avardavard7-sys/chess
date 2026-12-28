@@ -1,5 +1,6 @@
 'use client';
 
+import PalaceEntry from './PalaceEntry';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import DailyPuzzle from '@/components/DailyPuzzle';
@@ -95,7 +96,7 @@ export default function MainMenu({ onSelectDifficulty }: MainMenuProps) {
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5 }}
       >
-        {}
+        <PalaceEntry />
         <motion.div
           className="text-center mb-12"
           initial={{ opacity: 0, y: -20 }}

@@ -33,6 +33,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|puzzles/|stockfish/|icons/|manifest\\.json|.*\\.(?:svg|png|jpg|jpeg|gif|webp|json|js|mp3|wasm)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|palace-assets/|puzzles/|stockfish/|icons/|manifest\\.json|.*\\.(?:svg|png|jpg|jpeg|gif|webp|json|js|mp3|wasm)$).*)',
   ],
 };
