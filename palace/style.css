@@ -2975,3 +2975,52 @@ dialog #palaceDock .audioButtons {
   font-weight: 700;
   color: #177a52;
 }
+.турнир {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: white;
+  border: 1px solid #0f4a3421;
+  border-left: 5px solid #94a3b8;
+}
+.турнир.upcoming {
+  border-left-color: #f0b429;
+}
+.турнир.active {
+  border-left-color: #2fb37a;
+}
+.турнир.paused {
+  border-left-color: #fb923c;
+}
+.турнир > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+}
+.турнир strong {
+  font-size: 17px;
+  color: #173a30;
+}
+.турнир em {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #eef5f0;
+  color: #24664f;
+  white-space: nowrap;
+}
+.турнир > span {
+  font-size: 13px;
+  color: #4b6258;
+}
+.турнир .toolrow {
+  align-items: center;
+}
+.турнир .schoolLink {
+  margin: 0;
+}

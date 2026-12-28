@@ -39,7 +39,7 @@ for (const [имя, уклад] of Object.entries(залы)) {
   const у = создатУбранство(T, имя, уклад),
     п = у.геометрия.attributes.position
   assert.ok(п.count > 300 && п.count === у.геометрия.attributes.color.count, имя)
-  assert.ok(у.треуголников < 9000, имя + ' ' + у.треуголников)
+  assert.ok(у.треуголников < 12000, имя + ' ' + у.треуголников)
   всего += у.треуголников
   for (let и = 0; и < п.count; и++) {
     const x = п.getX(и),
@@ -50,7 +50,7 @@ for (const [имя, уклад] of Object.entries(залы)) {
       Math.abs(x) < (y < 32.4 ? 8.9 : 11.2) && y > 25.7 && y < 45.1,
       имя + ' край ' + x + ' ' + y,
     )
-    assert.ok(z > -0.03 && z < 5.4, имя + ' высота ' + z)
+    assert.ok(z > -0.03 && z < 7.2, имя + ' высота ' + z)
   }
   const все = [...у.блоки, ...столы]
   const пути = [

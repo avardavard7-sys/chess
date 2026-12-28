@@ -1,5 +1,7 @@
 import { schoolDirectory } from './school.js'
 import { создатЛавку, рейтингШколы } from './лавка.js'
+import { создатУспехи } from './успехи.js'
+import { списокТурниров, вступит, покинут } from './турниры.js'
 import { googleReturn, selectGoogle, completeGoogle } from './google.js'
 import { createBrowserClient } from '@supabase/ssr'
 import { connection as offline } from './offline-link.js'
@@ -73,6 +75,20 @@ export function connection() {
   const api = {}
   api.лавка = создатЛавку(db, () => session?.user?.id || null)
   api.рейтингШколы = (сколко) => рейтингШколы(db, сколко)
+  const ктоЯ = () => session?.user?.id || null
+  api.успехи = создатУспехи(db, ктоЯ, (тема) =>
+    fetch('/puzzles/' + тема + '.json')
+      .then((ответ) => {
+        if (!ответ.ok) throw Error('Нет списка задач')
+        return ответ.json()
+      })
+      .then((список) => список.map((задача) => задача.id)),
+  )
+  api.турниры = {
+    список: () => списокТурниров(db, ктоЯ()),
+    вступит: (турнир) => вступит(db, ктоЯ(), турнир),
+    покинут: (турнир) => покинут(db, ктоЯ(), турнир),
+  }
   const pos = new Map(),
     subs = new Map(),
     гладкие = new Сглаживание(),

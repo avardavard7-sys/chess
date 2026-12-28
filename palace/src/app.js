@@ -15,6 +15,7 @@ import {
 } from './путь.js'
 import { создатУбранство, создатТропу, нарисоватДоску, создатДвер } from './убранство.js'
 import { НЕТ_ДОСТУПА, кнопкаПокупки, местаВитрины, ближнееМесто } from './лавка.js'
+import { когда } from './турниры.js'
 import { skin, logo, portraits, loadWorld } from './assets.js'
 import { compactHall, liteGame } from './compact.js'
 import { launchRace } from './race.js'
@@ -3652,6 +3653,7 @@ function banner(title, caption) {
   return box
 }
 function courses() {
+  сверитУспехи()
   сменаХозяина('Обучение')
   screen('Темы задач', '4 раздела · темы открываются по порядку')
   panel.classList.add('academy')
@@ -3796,6 +3798,90 @@ function numbers(i, stage = Math.floor(current(i) / 20), filter = 'all') {
 function route() {
   courses()
 }
+const курсыСайта = COURSES.map((к) => ({ id: к.courseId, theme: к.theme }))
+let сверка = null
+function сверитУспехи() {
+  if (!net.успехи || сверка) return
+  сверка = net.успехи
+    .сверит(курсыСайта, progress)
+    .then((итог) => {
+      if (итог === null) сверка = null
+      if (!итог) return
+      pref('progress', progress)
+      solved = max(
+        solved,
+        Object.values(progress).reduce((сумма, список) => сумма + список.length, 0),
+      )
+      save()
+      версияПути++
+      ведущий.сказат('Подтянула твои решённые задачи с сайта школы.', 'good', 'да')
+    })
+    .catch(() => {
+      сверка = null
+    })
+}
+function турнирыШколы(сообщение = '') {
+  screen('Турниры', 'Расписание школы «Ход Конём»')
+  panel.classList.add('academy')
+  content.dataset.лавка = 'турниры'
+  if (сообщение) add('div', сообщение).className = 'status success'
+  const ждет = add('div', 'Загружаем турниры…')
+  ждет.className = 'status'
+  net.турниры
+    .список()
+    .then((список) => {
+      if (!panel.open || content.dataset.лавка !== 'турниры' || !ждет.isConnected) return
+      ждет.remove()
+      if (!список.length) add('p', 'Турниров пока нет. Загляни позже.')
+      for (const т of список.slice(0, 12)) {
+        const карточка = add('div')
+        карточка.className = 'турнир ' + (т.статус || '')
+        const шапка = add('div', '', null, карточка)
+        add('strong', т.имя, null, шапка)
+        if (т.метка) add('em', т.метка, null, шапка)
+        add(
+          'span',
+          [
+            когда(т.начало),
+            т.контрол && '⏱ ' + т.контрол,
+            т.формат,
+            т.мест && 'до ' + т.мест + ' чел.',
+          ]
+            .filter(Boolean)
+            .join('   ·   '),
+          null,
+          карточка,
+        )
+        const кнопки = add('div', '', null, карточка)
+        кнопки.className = 'toolrow'
+        if (т.статус === 'upcoming')
+          add(
+            'button',
+            т.участвую ? 'Покинуть' : 'Участвовать',
+            async (событие) => {
+              событие.currentTarget.disabled = true
+              const итог = await (т.участвую
+                ? net.турниры.покинут(т.id)
+                : net.турниры.вступит(т.id))
+              ведущий.сказат(итог.текст, итог.ok ? 'good' : 'error', итог.ok ? 'да' : 'нет')
+              if (panel.open && content.dataset.лавка === 'турниры') турнирыШколы(итог.текст)
+            },
+            кнопки,
+          )
+        else if (т.участвую) add('span', 'Ты участвуешь', null, кнопки)
+        const ссылка = schoolPage(
+          т.статус === 'active' ? 'Играть на сайте' : 'Подробнее',
+          '/tournaments/' + т.id,
+        )
+        кнопки.append(ссылка)
+      }
+      schoolPage('Все турниры на сайте', '/tournaments')
+      action('Размяться с компьютером', () => levels())
+    })
+    .catch(() => {
+      if (ждет.isConnected) ждет.textContent = 'Не удалось загрузить турниры. Проверь связь.'
+    })
+}
 function темаПути(i) {
   const размеры = COURSES.map((_, j) => amount(j)),
     открыты = темыОткрыты(progress, размеры)
@@ -3832,6 +3918,7 @@ function шагПути(i, номер) {
   else exercise(i, задача)
 }
 function путь(i) {
+  сверитУспехи()
   const c = COURSES[i],
     св = сводка(progress[i], amount(i)),
     тек = св.уровни[св.текущий]
@@ -3918,6 +4005,7 @@ function путь(i) {
   здесь?.scrollIntoView({ block: 'center' })
 }
 function tasks() {
+  сверитУспехи()
   сменаХозяина('Задачи')
   screen('Решать задачи', '21 тема  ·  8 400 позиций')
   panel.classList.add('academy')
@@ -4063,6 +4151,7 @@ function exercise(i, k, rush) {
           pref('progress', progress)
           версияПути++
           итог = исход(до, сводка(group, list.length))
+          net.успехи?.сохранит(курсыСайта, progress, i).catch(() => {})
         }
         retry[i] = (retry[i] || []).filter((n) => n !== k)
         pref('retry', retry)
@@ -4505,6 +4594,7 @@ function home() {
       action('К игрокам', () => people())
     })
   if (name === 'Магазин') return showcase()
+  if (name === 'Турниры' && net.турниры) return visit(() => турнирыШколы())
   const desc = {
     Магазин:
       'Каталог школы и оплата коинами доступны после подключения к аккаунту. Предметы на полках выставочные.',
