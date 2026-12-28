@@ -28,8 +28,9 @@ const залы = [
   'Задачи',
   'Гонки',
   'Воздушный бой',
+  'Забег',
 ]
-const мужские = ['Тимур', 'Арман', 'Ерлан', 'Рустам', 'Павел']
+const мужские = ['Тимур', 'Арман', 'Ерлан', 'Рустам', 'Павел', 'Данияр']
 const запрет = /(^|[^а-яё])(бот|боты|робот|ии|нейросет|движок|искусственн)/i
 for (const зал of залы) {
   const х = хозяин(зал)
@@ -69,4 +70,4 @@ assert.match(
   обУровне({ уровен: 20, звезды: 1, открылся: 0, последний: true }, 'Вилка'),
   /«Вилка» пройдена/,
 )
-console.log('PASS  18 room hosts with names, looks and greetings, two trainers, no forbidden words')
+console.log('PASS  19 room hosts with names, looks and greetings, two trainers, no forbidden words')

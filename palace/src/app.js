@@ -17,6 +17,7 @@ import { создатУбранство, создатТропу, нарисов�
 import { НЕТ_ДОСТУПА, кнопкаПокупки, местаВитрины, ближнееМесто } from './лавка.js'
 import { когда } from './турниры.js'
 import { исходПартии, словаНаграды } from './награды.js'
+import { запуститЗабег } from './забег-вид.js'
 import { skin, logo, portraits, loadWorld } from './assets.js'
 import { compactHall, liteGame } from './compact.js'
 import { launchRace } from './race.js'
@@ -280,6 +281,7 @@ const rooms = data.text
 rooms[16].name = 'Гонки'
 rooms[17].name = 'Воздушный бой'
 for (let R of rooms.slice(18)) R.name = 'Галерея ' + (R.i - 17)
+rooms[18].name = 'Забег'
 function local(a, b, l) {
   let i = (Math.floor((Math.atan2(-a, b) * 4) / pi + 0.25) + 8) % 8,
     R = rooms[l * 8 + i]
@@ -1854,6 +1856,7 @@ function lounge() {
   row('♞', 'Игра с компьютером', '5 уровней сложности', levels, '#b8e5cb')
   row('✈', 'Воздушный бой', '3 этаж · Миссии и свободный полёт', sortie, '#ffd081')
   row('⚑', 'Гонки', '3 этаж · Свободная езда и горный спринт', garage, '#dcf69f')
+  row('♞', 'Шахматный забег', '3 этаж · Убегай или догоняй', забегСтарт, '#ffe2a6')
   row('✦', 'Решать задачи', 'Номера, уровни, темы и штурм', tasks, '#fae4a4')
   row('♜', 'Игра с тренером', 'Алия и Павел', trainers, '#bbdcfc')
   row('♟', 'Вдвоём', 'Игра на одном экране', () => chess('Вдвоём'), '#f5c9a6')
@@ -3897,6 +3900,26 @@ function route() {
   courses()
 }
 const курсыСайта = COURSES.map((к) => ({ id: к.courseId, theme: к.theme }))
+let забегИдет = null
+function забегСтарт() {
+  if (r.draw)
+    return alertUser('Для забега нужна объёмная графика. На этом устройстве она выключена.')
+  if (забегИдет) return
+  if (panel.open) panel.close()
+  const соседи = жители.map((ж) => ж.name)
+  забегИдет = запуститЗабег({
+    T,
+    облик: (и) => (chars[и] || chars[0]).clone(),
+    свой: chosen,
+    чужой: (chosen + 3) % 6,
+    соперник: соседи[Math.floor(Math.random() * соседи.length)] || 'Соперник',
+    слабое: слабоеУстройство,
+    выход: () => {
+      забегИдет = null
+      unlock()
+    },
+  })
+}
 function наградит(партия) {
   if (!net.награды) return
   net.награды.начислит(партия).then((итог) => {
@@ -4641,6 +4664,12 @@ function home() {
     action('Свободная езда', () => arc.choose('drive'))
     return
   }
+  if (name === 'Забег') {
+    screen('Шахматный забег', 'Три дорожки · прыжок · подкат · 1200 метров до финиша')
+    action('Начать забег', забегСтарт)
+    action('Карта этажа', () => directory(2))
+    return
+  }
   if (active.i > 17) {
     screen('Галерея', 'Третий этаж · Зона отдыха')
     action('Карта этажа', () => directory(2))
@@ -4817,7 +4846,15 @@ function frame(now) {
   let dt = min(0.135, (now - last) / 1000)
   const кадрДт = dt
   last = now
-  if (arc.active() || panel.open || !playing || document.hidden || $('flight') || $('racing'))
+  if (
+    arc.active() ||
+    panel.open ||
+    !playing ||
+    document.hidden ||
+    $('flight') ||
+    $('racing') ||
+    забегИдет
+  )
     return requestAnimationFrame(frame)
   if (!manualQuality && reflections && playing) {
     slowFrames = dt > 0.073 ? slowFrames + 1 : 0
