@@ -17,6 +17,7 @@ import { создатУбранство, создатТропу, нарисов�
 import { НЕТ_ДОСТУПА, кнопкаПокупки, местаВитрины, ближнееМесто } from './лавка.js'
 import { когда } from './турниры.js'
 import { исходПартии, словаНаграды } from './награды.js'
+import { макетЭкспресса } from './экспресс.js'
 import { запуститЗабег } from './забег-вид.js'
 import { skin, logo, portraits, loadWorld } from './assets.js'
 import { compactHall, liteGame } from './compact.js'
@@ -500,7 +501,7 @@ for (let R of rooms) {
   R.back.position.set(0, 25.46, 2.5)
   root.add(R.back)
   R.root = root
-  R.mode = R.i > 17 ? 'library' : art.modes[R.i]
+  R.mode = R.i > 18 ? 'library' : art.modes[R.i]
   R.open = 0
   R.want = false
   R.items = []
@@ -545,6 +546,11 @@ for (let R of rooms) {
       m.rotation.x = pi / 2
       m.position.set(0, 30.15, 2.72)
       hall.add(m)
+    }
+    if (R.i === 18) {
+      R.jet = макетЭкспресса(T)
+      R.jet.position.set(0, 30.15, 2.72)
+      hall.add(R.jet)
     }
     if (R.i === 17) {
       let jet = (R.jet = airModel())
@@ -1825,7 +1831,7 @@ function directory(l) {
   )
   let tiles = add('div')
   tiles.className = 'tiles'
-  for (let R of rooms.slice(l * 8, l === 2 ? 18 : l * 8 + 8))
+  for (let R of rooms.slice(l * 8, l === 2 ? 19 : l * 8 + 8))
     add(
       'button',
       R.name,
@@ -1856,7 +1862,7 @@ function lounge() {
   row('♞', 'Игра с компьютером', '5 уровней сложности', levels, '#b8e5cb')
   row('✈', 'Воздушный бой', '3 этаж · Миссии и свободный полёт', sortie, '#ffd081')
   row('⚑', 'Гонки', '3 этаж · Свободная езда и горный спринт', garage, '#dcf69f')
-  row('♞', 'Шахматный забег', '3 этаж · Убегай или догоняй', забегСтарт, '#ffe2a6')
+  row('♞', 'Шахматный забег', '3 этаж · Экспресс короны', забегСтарт, '#ffe2a6')
   row('✦', 'Решать задачи', 'Номера, уровни, темы и штурм', tasks, '#fae4a4')
   row('♜', 'Игра с тренером', 'Алия и Павел', trainers, '#bbdcfc')
   row('♟', 'Вдвоём', 'Игра на одном экране', () => chess('Вдвоём'), '#f5c9a6')
@@ -4665,12 +4671,12 @@ function home() {
     return
   }
   if (name === 'Забег') {
-    screen('Шахматный забег', 'Три дорожки · прыжок · подкат · 1200 метров до финиша')
+    screen('Шахматный забег', 'Экспресс короны · На рекорд или погоня на 1 200 м')
     action('Начать забег', забегСтарт)
     action('Карта этажа', () => directory(2))
     return
   }
-  if (active.i > 17) {
+  if (active.i > 18) {
     screen('Галерея', 'Третий этаж · Зона отдыха')
     action('Карта этажа', () => directory(2))
     return

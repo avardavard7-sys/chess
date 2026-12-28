@@ -1,33 +1,47 @@
-import { создатЗабег, ДОРОЖКА, ДЛИНА, ФИНИШ } from './забег.js'
+import { создатЗабег, ДЛИНА } from './забег.js'
 import { оснастит } from './ведущий.js'
+import { экспресс } from './экспресс.js'
 
 const ОФОРМЛЕНИЕ = `
-#забег{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#bfe3ff;color:#fff8e6;position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;font:600 15px/1.25 system-ui,sans-serif}
-#забег::backdrop{background:#0b1f1d}
+#забег{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#75caed;color:white;position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:650 15px/1.25 system-ui,sans-serif;isolation:isolate;--край:max(14px,env(safe-area-inset-left),env(safe-area-inset-right))}
 #забег *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 #забег [hidden]{display:none!important}
-#забег canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#забег button{font:inherit;font-weight:800;cursor:pointer;color:#fff8e6;background:#103d32e6;border:1px solid #d4b170;border-radius:16px;padding:11px 16px;min-height:44px;touch-action:none}
-#забег button:active{transform:scale(.96);background:#e9c46a;color:#10251f}
-#забег .верх{position:absolute;left:12px;right:12px;top:10px;display:flex;gap:10px;align-items:center}
-#забег .путь{position:relative;flex:1;height:14px;border-radius:999px;background:#103d32cc;border:1px solid #d4b170}
-#забег .путь i{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2px solid #fff}
-#забег .путь .я{background:#35c98a}
-#забег .путь .он{background:#d2503a}
-#забег .путь::after{content:'🏁';position:absolute;right:-4px;top:-9px;font-size:18px}
-#забег .счет{background:#103d32e6;border:1px solid #d4b170;border-radius:999px;padding:7px 13px;white-space:nowrap}
-#забег .счет.близко{background:#b3261e;border-color:#ffb4a8}
-#забег .удар{animation:забегУдар .45s}
-@keyframes забегУдар{0%{box-shadow:inset 0 0 0 100vmax #d2503a66}100%{box-shadow:inset 0 0 0 100vmax #d2503a00}}
-#забег .ручки{position:absolute;left:14px;right:14px;bottom:16px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
-#забег .ручки div{display:flex;gap:10px;pointer-events:auto}
-#забег .ручки button{min-width:66px;min-height:60px;font-size:22px;border-radius:20px}
-#забег .окно{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,430px);max-height:92dvh;overflow:auto;display:grid;gap:10px;padding:20px;border-radius:24px;background:linear-gradient(150deg,#163d38f2,#0a201ff2);border:1px solid #d4b170;text-align:center}
-#забег .окно h2{margin:0;font:800 26px Georgia,serif;color:#ffe39c}
-#забег .окно p{margin:0;color:#e6efe9;font-weight:500}
-#забег .окно .главная{background:linear-gradient(135deg,#f6d77a,#e0a93a);color:#10251f;border:0;font-size:17px}
+#забег canvas,#забег .блик{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0}
+#забег .блик{pointer-events:none;background:radial-gradient(ellipse at 50% 30%,transparent 53%,#181d522f 100%)}
+#забег button{display:flex;align-items:center;justify-content:center;font:inherit;font-weight:850;cursor:pointer;color:white;background:#082641d9;border:1px solid #ecfbff64;border-radius:14px;padding:8px 14px;min-height:44px;touch-action:none;box-shadow:0 4px 0 #0a153575}
+#забег button:active{transform:translateY(2px);background:#ffca44;color:#112437;box-shadow:none}
+#забег .верх{position:absolute;left:var(--край);right:var(--край);top:max(10px,env(safe-area-inset-top));display:flex;gap:9px;align-items:center;font-variant-numeric:tabular-nums}
+#забег .путь{flex:1;max-width:350px;margin:auto;display:grid;gap:4px;justify-items:center;color:white;text-shadow:0 2px 3px #041b32,0 0 6px #041b32}
+#забег .путь i{display:block;width:100%;height:8px;border-radius:10px;overflow:hidden;background:#092439d9;box-shadow:0 0 0 1px #ffffffa0}
+#забег .путь b{display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,#14e3c3,#fff692)}
+#забег .счет{background:#092440e6;border:1px solid #b4f8ff70;border-radius:14px;padding:10px 14px;white-space:nowrap;box-shadow:0 2px 0 #0a153566}
+#забег .деньги{color:#ffdb55;font-weight:950;font-size:17px}
+#забег .близко{background:#c13340}
+#забег .ручки{position:absolute;left:var(--край);right:var(--край);bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#забег .ручки div{display:flex;gap:9px;pointer-events:auto}
+#забег .ручки button{padding:0;font-size:26px;width:clamp(48px,7vw,70px);aspect-ratio:1;border-radius:35%;background:#0f334997;border:2px solid #ffffffa3;text-shadow:0 2px 4px #08263d}
+#забег .ручки button:active{background:#009f98}
+#забег .ручки button:before{content:'';width:44%;aspect-ratio:1;background:white;clip-path:polygon(50% 0,100% 48%,83% 65%,62% 44%,62% 100%,38% 100%,38% 44%,17% 65%,0 48%);transform:rotate(var(--dir))}
+#забег .стоп:before{content:'';width:6px;height:17px;border-inline:5px solid white}
+#забег .жизни{display:flex;gap:4px;align-items:center}
+#забег .жизни i{display:inline-block;width:19px;height:18px;background:#ff4e69;clip-path:polygon(50% 100%,5% 50%,0 31%,5% 15%,19% 3%,35% 3%,50% 17%,65% 3%,81% 3%,95% 15%,100% 31%,95% 50%)}
+#забег .жизни .нет{background:#496276}
+#забег .деньги:before{display:inline-block;content:'';width:13px;height:13px;vertical-align:-1px;border-radius:50%;background:linear-gradient(140deg,#fff392,#ffa20a);box-shadow:0 0 0 2px #ffbc29,inset 0 0 0 2px #c67210;margin-right:8px}
+#забег .бонус{position:absolute;left:var(--край);bottom:calc(max(18px,env(safe-area-inset-bottom)) + clamp(48px,7vw,70px) + 13px);font-size:13px;gap:6px}
+#забег .бонус.готов{background:#086954;border:2px solid #84ffbf}
+#забег .весть{position:absolute;top:21%;left:50%;transform:translateX(-50%);font-size:clamp(15px,3vw,26px);font-weight:900;text-shadow:0 2px 3px #142536,0 0 10px #05223f;pointer-events:none;white-space:nowrap}
+#забег .окно{position:absolute;inset:0;display:flex;align-items:center;padding:0 max(5vw,var(--край));background:linear-gradient(90deg,#061f3afa 0%,#072542db 25%,#08204200 65%);overflow:auto}
+#забег .лист{display:grid;gap:12px;width:min(38vw,385px);margin:auto 0;padding:15px 0}
+#забег .лист h2{font-family:system-ui,sans-serif;font-size:clamp(29px,5vw,66px);font-weight:1000;font-style:italic;line-height:1;letter-spacing:-.045em;text-transform:uppercase;margin:0;text-shadow:0 4px 0 #084875,0 7px 14px #00182c66}
+#забег .лист small{font-weight:950;letter-spacing:.16em;color:#80ffe4;font-size:12px}
+#забег .лист p{margin:0;color:#f5fbff;font-size:14px;line-height:1.45;text-shadow:0 1px 4px #142b47}
+#забег .пара{display:flex;gap:9px}
+#забег .пара button{flex:1;padding:6px 4px}
+#забег button.главная{background:linear-gradient(#ffe673,#ffac1a);box-shadow:0 4px 0 #c66210,0 8px 17px #0a1d37a6;color:#18213c;border:1px solid #fff19b;font-size:18px;min-height:50px}
+#забег button.домой{background:none;border:0;box-shadow:none;justify-self:start;padding-left:0;color:#daf4ff}
+@media(max-height:490px){#забег .лист{gap:8px;width:min(44vw,355px)}#забег .лист p{font-size:12px}#забег button.домой{min-height:34px}#забег .лист h2{font-size:32px}}
+@media(orientation:portrait){#забег .окно{align-items:flex-end;background:linear-gradient(0deg,#041c34 12%,#072542e8 34%,#08204200 62%)}#забег .лист{width:100%;margin:0 auto;gap:8px}#забег .верх{gap:4px;font-size:12px}#забег .верх .счет{padding:9px 7px;font-size:13px}#забег .лист h2{font-size:39px}}
 `
-
 export function запуститЗабег({
   T,
   облик,
@@ -48,436 +62,499 @@ export function запуститЗабег({
   окно.id = 'забег'
   узел('style', '', ОФОРМЛЕНИЕ, окно)
   const холст = узел('canvas', '', '', окно),
+    блик = узел('div', 'блик', '', окно),
     верх = узел('div', 'верх', '', окно),
+    пауза = узел('button', 'стоп', '', верх),
+    монеты = узел('div', 'счет деньги', '', верх),
     путь = узел('div', 'путь', '', верх),
-    меткаЕго = узел('i', 'он', '', путь),
-    меткаМоя = узел('i', 'я', '', путь),
+    метры = узел('span', '', '', путь),
+    линия = узел('b', '', '', узел('i', '', '', путь)),
     отрыв = узел('div', 'счет', '', верх),
-    монеты = узел('div', 'счет', '◉ 0', верх),
-    стоп = узел('button', '', 'Выйти', верх),
+    весть = узел('div', 'весть', '', окно),
+    бонус = узел('button', 'бонус', '', окно),
     ручки = узел('div', 'ручки', '', окно),
     левые = узел('div', '', '', ручки),
     правые = узел('div', '', '', ручки),
-    меню = узел('div', 'окно', '', окно)
+    меню = узел('div', 'окно', '', окно),
+    лист = узел('div', 'лист', '', меню)
+  пауза.setAttribute('aria-label', 'Пауза')
+  окно.setAttribute('aria-label', 'Забег · Экспресс короны')
   document.body.append(окно)
   document.body.classList.add('вЗабеге')
   окно.showModal()
-  окно.addEventListener('cancel', (с) => с.preventDefault())
-
-  let рисовалщик
+  окно.addEventListener('cancel', (e) => e.preventDefault())
+  окно.oncontextmenu = (e) => e.preventDefault()
+  let render
   try {
-    рисовалщик = new T.WebGLRenderer({
+    render = new T.WebGLRenderer({
       canvas: холст,
       antialias: !слабое,
       powerPreference: 'high-performance',
     })
   } catch {
     окно.remove()
+    document.body.classList.remove('вЗабеге')
     выход?.('нет графики')
     return null
   }
-  const мир = new T.Scene()
-  мир.background = new T.Color(0xbfe3ff)
-  мир.fog = new T.Fog(0xcfe9ff, 55, слабое ? 130 : 175)
-  const небо = new T.HemisphereLight(0xffffff, 0xcdb894, 2.1),
-    солнце = new T.DirectionalLight(0xfff2d6, 2.3)
-  солнце.position.set(-6, 14, 8)
-  мир.add(небо, солнце)
-  const камера = new T.PerspectiveCamera(62, 1, 0.3, 260)
-
-  const плитка = document.createElement('canvas')
-  плитка.width = 96
-  плитка.height = 64
-  const перо = плитка.getContext('2d')
-  for (let и = 0; и < 6; и++) {
-    перо.fillStyle = ((и % 3) + Math.floor(и / 3)) % 2 ? '#1c5a49' : '#f3e6c4'
-    перо.fillRect((и % 3) * 32, Math.floor(и / 3) * 32, 32, 32)
+  const мир = new T.Scene(),
+    камера = new T.PerspectiveCamera(51, 1, 0.12, 210)
+  мир.background = new T.Color(0x48c3fa)
+  мир.fog = new T.Fog(0xffefd9, 12, слабое ? 74 : 108)
+  render.toneMapping = T.ACESFilmicToneMapping
+  render.toneMappingExposure = 1.02
+  const sun = new T.DirectionalLight(0xffebc2, 2.48)
+  sun.position.set(-8, 16, -4)
+  sun.target.position.set(0, 0, -10)
+  мир.add(new T.HemisphereLight(0xe1f4ff, 0xffddcb, 1.74), sun, sun.target)
+  if (!слабое) {
+    render.shadowMap.enabled = true
+    render.shadowMap.type = T.PCFShadowMap
+    sun.castShadow = true
+    Object.assign(sun.shadow.camera, {
+      left: -14,
+      right: 14,
+      top: 19,
+      bottom: -15,
+      near: 0.2,
+      far: 47,
+    })
+    sun.shadow.mapSize.set(1024, 1024)
+    sun.shadow.normalBias = 0.022
+    sun.shadow.bias = -0.00035
   }
-  const узор = new T.CanvasTexture(плитка)
-  узор.colorSpace = T.SRGBColorSpace
-  узор.wrapS = узор.wrapT = T.RepeatWrapping
-  узор.magFilter = T.NearestFilter
-  узор.anisotropy = 4
-  const ДАЛЬ = 250
-  узор.repeat.set(1, ДАЛЬ / (ДОРОЖКА * 2))
-  const дорога = new T.Mesh(
-    new T.PlaneGeometry(ДОРОЖКА * 3, ДАЛЬ),
-    new T.MeshStandardMaterial({ map: узор, roughness: 0.55, metalness: 0.05 }),
-  )
-  дорога.rotation.x = -Math.PI / 2
-  дорога.position.set(0, 0, -ДАЛЬ / 2 + 14)
-  const поле = new T.Mesh(
-    new T.PlaneGeometry(260, ДАЛЬ + 60),
-    new T.MeshStandardMaterial({ color: 0x2f7a5c, roughness: 0.9 }),
-  )
-  поле.rotation.x = -Math.PI / 2
-  поле.position.set(0, -0.06, -ДАЛЬ / 2 + 14)
-  мир.add(поле, дорога)
-  const золото = new T.MeshStandardMaterial({ color: 0xe0a93a, roughness: 0.3, metalness: 0.75 }),
-    белый = new T.MeshStandardMaterial({ color: 0xfff4d6, roughness: 0.4, metalness: 0.1 }),
-    черный = new T.MeshStandardMaterial({ color: 0x1b2230, roughness: 0.35, metalness: 0.2 }),
-    красный = new T.MeshStandardMaterial({ color: 0xa8323a, roughness: 0.5 })
-  for (const с of [-1, 1]) {
-    const борт = new T.Mesh(new T.BoxGeometry(0.22, 0.28, ДАЛЬ), золото)
-    борт.position.set(с * (ДОРОЖКА * 1.5 + 0.11), 0.14, -ДАЛЬ / 2 + 14)
-    мир.add(борт)
-  }
-  const тело = (точки, сегм = 14) =>
-    new T.LatheGeometry(
-      точки.map(([р, в]) => new T.Vector2(р, в)),
-      сегм,
-    )
-  const пешка = тело(
-    [
-      [0, 0],
-      [0.42, 0],
-      [0.44, 0.12],
-      [0.2, 0.24],
-      [0.15, 0.52],
-      [0.27, 0.6],
-      [0.22, 0.72],
-      [0.3, 0.9],
-      [0.2, 1.06],
-      [0, 1.1],
-    ],
-    12,
-  )
-  const ладья = тело(
-    [
-      [0, 0],
-      [1.0, 0],
-      [1.02, 0.25],
-      [0.78, 0.4],
-      [0.72, 2.0],
-      [0.95, 2.15],
-      [0.95, 2.6],
-      [0.7, 2.6],
-      [0.7, 2.4],
-      [0, 2.4],
-    ],
-    16,
-  )
-  const колонна = тело(
-    [
-      [0, 0],
-      [1.3, 0],
-      [1.35, 0.4],
-      [0.7, 0.8],
-      [0.5, 2.6],
-      [0.85, 2.9],
-      [0.7, 3.3],
-      [1.0, 3.9],
-      [0.6, 4.5],
-      [0, 4.6],
-    ],
-    14,
-  )
-  function слитно(части) {
-    const точки = [],
-      нормали = []
-    for (const [геометрия, x, y, z] of части) {
-      const г = геометрия.index ? геометрия.toNonIndexed() : геометрия
-      г.translate(x, y, z)
-      точки.push(...г.attributes.position.array)
-      нормали.push(...г.attributes.normal.array)
-    }
-    const итог = new T.BufferGeometry()
-    итог.setAttribute('position', new T.Float32BufferAttribute(точки, 3))
-    итог.setAttribute('normal', new T.Float32BufferAttribute(нормали, 3))
-    return итог
-  }
-  const арка = слитно([
-    [new T.CylinderGeometry(0.13, 0.16, 1.5, 10), -0.98, 0.75, 0],
-    [new T.CylinderGeometry(0.13, 0.16, 1.5, 10), 0.98, 0.75, 0],
-    [new T.BoxGeometry(2.3, 0.34, 0.4), 0, 1.6, 0],
-    [new T.ConeGeometry(0.3, 0.6, 10), 0, 2.07, 0],
-    [new T.SphereGeometry(0.13, 8, 6), 0, 2.42, 0],
-  ])
-  const набор = (геометрия, вещество, число) => {
-    const о = new T.InstancedMesh(геометрия, вещество, число)
-    о.frustumCulled = false
-    о.count = 0
-    мир.add(о)
-    return о
-  }
-  const пешки = набор(пешка, белый, 60),
-    ладьи = набор(ладья, черный, 30),
-    арки = набор(арка, золото, 30),
-    монетки = набор(new T.CylinderGeometry(0.32, 0.32, 0.07, 14).rotateX(Math.PI / 2), золото, 90),
-    колонны = [набор(колонна, белый, 12), набор(колонна, черный, 12)],
-    флажки = набор(new T.BoxGeometry(0.08, 2.4, 0.08).translate(0, 1.2, 0), красный, 40)
-  const ворота = new T.Group()
-  for (const с of [-1, 1]) {
-    const башня = new T.Mesh(ладья, белый)
-    башня.scale.set(1, 2.1, 1)
-    башня.position.set(с * (ДОРОЖКА * 1.5 + 1.2), 0, 0)
-    ворота.add(башня)
-  }
-  const лента = new T.Mesh(new T.BoxGeometry(ДОРОЖКА * 3 + 2.4, 0.9, 0.3), красный)
-  лента.position.y = 5.2
-  const корона = new T.Mesh(new T.ConeGeometry(0.9, 1.3, 8), золото)
-  корона.position.y = 6.3
-  ворота.add(лента, корона)
-  мир.add(ворота)
-
+  const улица = экспресс(T, мир, слабое)
+  const тени = document.createElement('canvas')
+  тени.width = тени.height = 64
+  const ctx = тени.getContext('2d'),
+    g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+  g.addColorStop(0, '#0b0e29bd')
+  g.addColorStop(1, '#0b0e2900')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 64, 64)
+  const пятно = new T.CanvasTexture(тени)
   function бегун(номер) {
-    const снасть = оснастит(T, облик(номер)),
-      держатель = new T.Group()
-    держатель.rotation.order = 'YXZ'
-    держатель.rotation.y = Math.PI
-    держатель.rotation.x = -Math.PI / 2
-    держатель.scale.setScalar(0.36)
-    держатель.add(снасть.тело)
-    const опора = new T.Group(),
-      тень = new T.Mesh(
-        new T.CircleGeometry(0.62, 18),
-        new T.MeshBasicMaterial({
-          color: 0x0b1f1d,
-          transparent: true,
-          opacity: 0.32,
-          depthWrite: false,
-        }),
-      )
+    const с = оснастит(T, облик(номер)),
+      опора = new T.Group(),
+      поворот = new T.Group()
+    поворот.rotation.order = 'YXZ'
+    поворот.rotation.y = Math.PI
+    поворот.rotation.x = -Math.PI / 2
+    поворот.scale.setScalar(0.36)
+    поворот.add(с.тело)
+    опора.add(поворот)
+    for (const н of с.ноги)
+      н.userData.side ||= new T.Box3().setFromObject(н).getCenter(new T.Vector3()).x < 0 ? -1 : 1
+    const materials = new Map()
+    опора.traverse((o) => {
+      if (!o.isMesh) return
+      o.castShadow = !слабое
+      if (!materials.has(o.material)) {
+        const mat = o.material.clone()
+        mat.onBeforeCompile = (h) => {
+          h.fragmentShader = h.fragmentShader.replace(
+            '#include <opaque_fragment>',
+            `
+ float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
+ outgoingLight+=vec3(.21,.115,.043)*rim;
+ #include <opaque_fragment>`,
+          )
+        }
+        materials.set(o.material, mat)
+      }
+      o.material = materials.get(o.material)
+    })
+    const тень = new T.Mesh(
+      new T.PlaneGeometry(1.74, 1.38),
+      new T.MeshBasicMaterial({ map: пятно, transparent: true, depthWrite: false }),
+    )
     тень.rotation.x = -Math.PI / 2
-    тень.position.y = 0.02
-    мир.add(тень)
-    опора.add(держатель)
-    мир.add(опора)
-    return { снасть, опора, тень }
+    мир.add(опора, тень)
+    return { с, опора, тень, materials }
   }
   const я = бегун(свой),
     он = бегун(чужой)
-  function позаБега(кто, время, темп, высота, подкат, сбой) {
-    const мах = Math.sin(время * темп),
-      с = кто.снасть
-    с.ноги.forEach(
-      (нога, и) => (нога.rotation.x = высота > 0.05 ? -0.55 : (и ? 1 : -1) * мах * 0.95),
-    )
-    с.руки.forEach((рука, и) => {
-      рука.узел.rotation.x = (и ? -1 : 1) * мах * 0.85
-      рука.узел.rotation.y = 0
-    })
-    с.тело.rotation.x += ((подкат > 0 ? -1.25 : 0.12) - с.тело.rotation.x) * 0.35
-    с.тело.position.z = подкат > 0 ? 0.9 : Math.abs(мах) * 0.12
-    кто.опора.visible = !(сбой > 0 && Math.floor(время * 14) % 2)
+  const щит = new T.Mesh(
+    new T.SphereGeometry(1.16, 18, 12),
+    new T.MeshBasicMaterial({
+      color: 0x48ffee,
+      transparent: true,
+      opacity: 0.18,
+      depthWrite: false,
+    }),
+  )
+  я.опора.add(щит)
+  щит.position.y = 0.94
+  const кольцо = new T.Mesh(
+    new T.TorusGeometry(0.85, 0.038, 6, 36),
+    new T.MeshBasicMaterial({ color: 0x83fff5 }),
+  )
+  кольцо.rotation.x = Math.PI / 2
+  кольцо.position.y = 0.24
+  я.опора.add(кольцо)
+  function поза({ с, опора, тень }, x, z, земля, y, фаза, низ, крен) {
+    const шаг = Math.sin(фаза),
+      вВоздухе = y > 0.08
+    for (const н of с.ноги) {
+      const знак = н.userData.side
+      н.rotation.x = низ ? 0.4 : вВоздухе ? 0.16 + знак * 0.65 : знак * шаг * 0.93
+    }
+    for (const { узел, сторона } of с.руки) {
+      узел.rotation.x = низ ? -0.4 : вВоздухе ? -сторона * 0.94 : 0.24 - сторона * шаг * 0.95
+      узел.rotation.y = сторона * (вВоздухе ? 0.52 : 0.13)
+    }
+    с.тело.rotation.x = низ ? -1.38 : 0.16
+    с.тело.rotation.z = низ ? 0 : шаг * 0.087
+    с.тело.position.z = низ ? 0.82 : шаг * шаг * 0.46
+    опора.rotation.z = крен
+    опора.rotation.y = -крен * 0.6
+    опора.position.set(x, земля + y + 0.086, z)
+    тень.position.set(x, земля + 0.115, z)
+    тень.scale.setScalar(1 + Math.min(0.65, y * 0.42))
+    тень.material.opacity = 1 / (1 + y)
   }
-
+  const искры = new T.InstancedMesh(
+    new T.OctahedronGeometry(0.055),
+    new T.MeshBasicMaterial({ color: 0xffeb62 }),
+    32,
+  )
+  искры.frustumCulled = false
+  мир.add(искры)
+  const m = new T.Matrix4(),
+    частицы = []
+  const пример = создатЗабег({ зерно: 15 })
+  пример.поз = 13
+  пример.монета = 7
   let забег = null,
-    роль = 'бегу',
-    кадр = 0,
-    прошлый = 0,
+    кадр,
     закрыт = false,
-    счетСобытий = 0,
-    итогПоказан = false
-  const м = new T.Matrix4(),
-    поворот = new T.Matrix4()
+    прошлый = 0,
+    масштаб = 1,
+    среднее = 0.016,
+    таймер = 0,
+    наклон = 0,
+    центр = 0,
+    уровень = 0,
+    сек = 0,
+    касание,
+    двойной = -1000,
+    до = 0
   function размер() {
-    const ш = окно.clientWidth || innerWidth,
-      в = окно.clientHeight || innerHeight
-    рисовалщик.setPixelRatio(Math.min(слабое ? 1.25 : 2, devicePixelRatio || 1))
-    рисовалщик.setSize(ш, в, false)
-    камера.aspect = ш / в
-    камера.fov = камера.aspect < 1 ? 78 : 62
+    const w = окно.clientWidth || innerWidth,
+      h = окно.clientHeight || innerHeight
+    render.setPixelRatio(
+      Math.min(
+        devicePixelRatio || 1,
+        слабое ? 1.15 : 1.7,
+        Math.sqrt((слабое ? 710000 : 1700000) / (w * h)),
+      ) * масштаб,
+    )
+    render.setSize(w, h, false)
+    камера.aspect = w / h
+    камера.fov = камера.aspect < 1 ? Math.min(84, 58 / Math.sqrt(камера.aspect)) : 51
     камера.updateProjectionMatrix()
   }
-  function рисоват(сейчас) {
-    const с = забег,
-      время = сейчас / 1000,
-      поз = с ? с.поз : (время * 6) % 400
-    узор.offset.y = поз / (ДОРОЖКА * 2)
-    let п = 0,
-      л = 0,
-      а = 0,
-      мн = 0
-    if (с) {
-      for (const ряд of с.трасса.ряды) {
-        const z = -(ряд.z - поз)
-        if (z > 12) continue
-        if (z < -170) break
-        ряд.виды.forEach((вид, полоса) => {
-          const x = (полоса - 1) * ДОРОЖКА
-          if (вид === 'пешки') {
-            пешки.setMatrixAt(п++, м.makeTranslation(x - 0.55, 0, z))
-            пешки.setMatrixAt(п++, м.makeTranslation(x + 0.55, 0, z))
-          } else if (вид === 'ладья') ладьи.setMatrixAt(л++, м.makeTranslation(x, 0, z))
-          else if (вид === 'арка') арки.setMatrixAt(а++, м.makeTranslation(x, 0, z))
-        })
-      }
-      поворот.makeRotationY(время * 3)
-      for (let и = Math.max(0, с.монета - 3); и < с.трасса.монеты.length && мн < 90; и++) {
-        const монета = с.трасса.монеты[и],
-          z = -(монета.z - поз)
-        if (z < -120) break
-        if (с.взятые.has(и) || z > 8) continue
-        монетки.setMatrixAt(мн++, м.copy(поворот).setPosition(монета.x, монета.y, z))
-      }
+  function вид(dt) {
+    const с = забег || пример,
+      t = забег ? с.время : сек,
+      portrait = камера.aspect < 1
+    улица(с, t)
+    const x = с.x
+    const follow = 1 - Math.exp(-dt * 10)
+    центр += (x - центр) * follow
+    наклон += ((x - центр) * -0.17 - наклон) * follow
+    уровень += (с.высота + с.y * 0.36 - уровень) * (1 - Math.exp(-dt * 8))
+    const фаза = забег ? с.поз * 1.06 : t * 0.65
+    поза(я, x, 0, с.высота, с.y, фаза, с.подкат > 0, наклон)
+    if (!забег) {
+      я.опора.rotation.y = 2.99
+      я.с.тело.rotation.x = 0.018
+      я.с.тело.position.z = 0.025 * Math.sin(t * 2)
+      for (const н of я.с.ноги) н.rotation.x = 0
+      for (const р of я.с.руки) р.узел.rotation.x = 0.045 * Math.cos(t * 2)
     }
-    пешки.count = п
-    ладьи.count = л
-    арки.count = а
-    монетки.count = мн
-    for (const о of [пешки, ладьи, арки, монетки]) о.instanceMatrix.needsUpdate = true
-    const шаг = 22
-    for (let цвет = 0; цвет < 2; цвет++) {
-      let к = 0
-      for (let и = 0; и < 6; и++)
-        for (const сторона of [-1, 1]) {
-          const z = -(и * шаг * 2 + цвет * шаг - (поз % (шаг * 2))) + 10
-          колонны[цвет].setMatrixAt(
-            к++,
-            м.makeTranslation(
-              сторона * (ДОРОЖКА * 1.5 + 4.2 + (сторона > 0 ? цвет : 1 - цвет) * 3),
-              0,
-              z,
-            ),
-          )
-        }
-      колонны[цвет].count = к
-      колонны[цвет].instanceMatrix.needsUpdate = true
-    }
-    const доФиниша = ДЛИНА - поз
-    ворота.visible = !!с && доФиниша < 190
-    ворота.position.z = -доФиниша
-    let ф = 0
-    if (с)
-      for (let и = 0; и < 20; и++) {
-        const z = -(ДЛИНА - ФИНИШ + и * 7.5 - поз)
-        if (z > 10 || z < -170) continue
-        for (const сторона of [-1, 1])
-          флажки.setMatrixAt(ф++, м.makeTranslation(сторона * (ДОРОЖКА * 1.5 + 0.5), 0, z))
+    щит.visible = кольцо.visible = с.щит > 0
+    он.опора.visible = он.тень.visible =
+      !!забег && с.роль !== 'марафон' && (с.роль === 'догоняю' || с.отрыв < 3.9)
+    const ч = с.соперник
+    if (он.опора.visible)
+      поза(он, ч.x, с.роль === 'бегу' ? с.отрыв : -с.отрыв, 0, ч.y, фаза + 0.9, ч.подкат > 0, 0)
+    искры.count = 0
+    for (let i = частицы.length - 1; i >= 0; i--) {
+      const p = частицы[i],
+        age = t - p.t
+      if (age > 0.31) {
+        частицы.splice(i, 1)
+        continue
       }
-    флажки.count = ф
-    флажки.instanceMatrix.needsUpdate = true
-    const темп = с ? 9 + с.скорост * 0.45 : 9,
-      x = с ? с.x : 0
-    я.опора.position.set(x, с ? с.y : 0, 0)
-    позаБега(я, время, темп, с ? с.y : 0, с ? с.подкат : 0, с ? с.защита : 0)
-    const дальше = с ? с.отрыв : 9
-    он.опора.position.set(с ? с.соперник.x : 0, 0, роль === 'бегу' ? дальше : -дальше)
-    позаБега(он, время + 0.4, темп, 0, 0, с && роль !== 'бегу' ? с.соперник.сбой : 0)
-    он.опора.visible = он.опора.visible && (роль !== 'бегу' || дальше < 7.2)
-    for (const кто of [я, он]) {
-      кто.тень.position.x = кто.опора.position.x
-      кто.тень.position.z = кто.опора.position.z
-      кто.тень.visible = кто.опора.visible
-      кто.тень.scale.setScalar(1 - Math.min(0.5, кто.опора.position.y * 0.3))
+      искры.setMatrixAt(
+        искры.count++,
+        m.makeTranslation(p.x + age * p.dx, p.y + age * p.dy - age * age * 8, age * 4),
+      )
     }
-    камера.position.set(x * 0.6, 3.5, 6.6)
-    камера.lookAt(x * 0.4, 1.25, -9)
-    рисовалщик.render(мир, камера)
+    искры.instanceMatrix.needsUpdate = true
+    if (!забег) {
+      камера.position.set(portrait ? 1 : 2.22, portrait ? 1.52 : 1.94, portrait ? 3.75 : 4.54)
+      камера.lookAt(portrait ? -0.62 : -4.92, portrait ? -0.4 : 1.43, -3)
+    } else {
+      const bob = 0.026 * Math.cos(фаза * 2)
+      const shake = Math.max(0, с.сбой - 0.82)
+      камера.position.set(
+        центр * 0.71 + shake * 0.45 * Math.sin(t * 86),
+        3.36 + уровень + bob,
+        portrait ? 7.9 : 6.83,
+      )
+      камера.lookAt(центр * 0.33, уровень * 0.63 + 0.63, -7.86)
+      камера.rotateZ(наклон * 0.091)
+    }
+    render.render(мир, камера)
+  }
+  function известие(msg, срок = 1.25) {
+    весть.textContent = msg
+    до = забег.время + срок
+  }
+  function текст(el, v) {
+    if (el.textContent !== v) el.textContent = v
   }
   function приборы() {
-    const с = забег
-    if (!с) return
-    const моя = Math.min(1, с.поз / ДЛИНА),
-      его = Math.min(1, Math.max(0, (с.поз + (роль === 'бегу' ? -с.отрыв : с.отрыв)) / ДЛИНА))
-    меткаМоя.style.left = моя * 100 + '%'
-    меткаЕго.style.left = его * 100 + '%'
-    отрыв.textContent =
-      (роль === 'бегу' ? 'Отрыв · ' : 'До цели · ') + Math.max(0, с.отрыв).toFixed(0) + ' м'
-    отрыв.classList.toggle('близко', роль === 'бегу' ? с.отрыв < 4 : с.отрыв > 16)
-    монеты.textContent = '◉ ' + с.монет
-    while (счетСобытий < с.события.length)
-      if (с.события[счетСобытий++].вид === 'удар') {
-        окно.classList.remove('удар')
-        void окно.offsetWidth
-        окно.classList.add('удар')
-        navigator.vibrate?.(60)
+    const с = забег,
+      длинный = с.роль === 'марафон',
+      метр = Math.floor(с.поз)
+    текст(метры, метр + ' м' + (длинный ? '' : ' / ' + ДЛИНА))
+    линия.style.transform =
+      'scaleX(' + (длинный ? (метр % 1000) / 1000 : Math.min(1, метр / ДЛИНА)) + ')'
+    отрыв.classList.toggle('жизни', длинный)
+    if (длинный) {
+      if (отрыв.childElementCount !== 3) {
+        отрыв.replaceChildren()
+        for (let i = 0; i < 3; i++) узел('i', '', '', отрыв)
       }
+      for (let i = 0; i < 3; i++) отрыв.children[i].classList.toggle('нет', i >= с.жизни)
+      if (отрыв.ariaLabel !== 'Жизни ' + с.жизни) отрыв.ariaLabel = 'Жизни ' + с.жизни
+    } else {
+      отрыв.removeAttribute('aria-label')
+      текст(отрыв, (с.роль === 'бегу' ? 'Отрыв ' : 'До цели ') + Math.round(с.отрыв) + ' м')
+    }
+    отрыв.classList.toggle(
+      'близко',
+      длинный ? с.жизни < 2 : с.роль === 'бегу' ? с.отрыв < 4 : с.отрыв > 16,
+    )
+    текст(монеты, с.монет + (с.магнит ? '  ·  Магнит ' + Math.ceil(с.магнит) : ''))
+    текст(
+      бонус,
+      с.щит
+        ? 'Щит · ' + Math.ceil(с.щит) + ' с'
+        : с.заряд === 25
+          ? 'Включить щит'
+          : 'Щит  ' + с.заряд + '/25',
+    )
+    бонус.classList.toggle('готов', с.заряд === 25 || с.щит > 0)
+    for (const e of с.события) {
+      if (e.вид === 'удар') {
+        блик.animate(
+          [{ boxShadow: 'inset 0 0 90px #ff2828ef' }, { boxShadow: 'inset 0 0 0 #ff282800' }],
+          470,
+        )
+        известие('Столкновение!', 0.7)
+      } else if (e.вид === 'монета') {
+        for (let i = 0; i < 6 && частицы.length < 32; i++)
+          частицы.push({
+            x: с.x,
+            y: с.y + с.высота + 1,
+            t: с.время,
+            dx: Math.sin(i * 5) * 3.2,
+            dy: 2 + Math.cos(i * 5) * 4,
+          })
+      } else if (e.вид === 'магнит') известие('Магнит · 6 секунд')
+      else if (e.вид === 'щит') известие('Щит включён')
+      else if (e.вид === 'спасён') известие('Щит спас тебя!')
+    }
+    с.события.length = 0
+    if (с.время >= до) {
+      const row = с.трасса.ряды[с.ряд],
+        d = row?.z - с.поз
+      let hint = ''
+      if (
+        с.поз < 160 &&
+        с.ряд < 5 &&
+        d < (с.ряд === 1 || с.ряд === 2 ? с.скорост * 0.63 : 17) &&
+        d > 0
+      )
+        hint = ['Между вагонами', 'Прыжок', 'Подкат', 'Следуй за монетами', 'По трапу на крышу'][
+          с.ряд
+        ]
+      текст(весть, hint)
+    }
   }
-  function цикл(сейчас) {
+  function цикл(now) {
     if (закрыт) return
     кадр = requestAnimationFrame(цикл)
-    const прошло = Math.min(0.1, (сейчас - прошлый) / 1000)
-    прошлый = сейчас
-    if (забег && !document.hidden) {
-      if (!забег.итог) {
-        забег.шаг(прошло)
-        приборы()
-      }
-      if (забег.итог && !итогПоказан) конец()
+    const dt = Math.max(0, Math.min(0.2, (now - прошлый) / 1000))
+    прошлый = now
+    if (document.hidden || (забег && !меню.hidden)) return
+    сек += dt
+    if (забег) {
+      забег.шаг(dt)
+      приборы()
+      if (забег.итог) конец()
     }
-    рисоват(сейчас)
+    вид(dt)
+    среднее += (dt - среднее) * 0.055
+    таймер += dt
+    if (таймер > 2) {
+      таймер = 0
+      const next = Math.min(
+        1,
+        Math.max(0.64, масштаб + (среднее > 0.032 ? -0.12 : среднее < 0.019 ? 0.06 : 0)),
+      )
+      if (next !== масштаб) {
+        масштаб = next
+        размер()
+      }
+    }
   }
-  function старт(новая) {
-    роль = новая
-    забег = создатЗабег({ зерно: (Math.random() * 1e9) | 0, роль })
-    счетСобытий = 0
-    итогПоказан = false
+  function играть() {
     меню.hidden = true
-    ручки.hidden = верх.hidden = false
+    ручки.hidden = верх.hidden = бонус.hidden = весть.hidden = false
+    прошлый = performance.now()
     приборы()
   }
-  function показатМеню(заголовок, текст) {
-    меню.replaceChildren()
+  function старт(роль = 'марафон') {
+    забег = создатЗабег({ зерно: Math.floor(Math.random() * 1e9), роль })
+    частицы.length = 0
+    уровень = наклон = центр = 0
+    двойной = -1000
+    известие('Свайп или стрелки', 1)
+    играть()
+  }
+  function кнопка(куда, имя, действие, класс = '') {
+    const el = узел('button', класс, имя, куда)
+    el.onclick = действие
+    return el
+  }
+  function экран(title, body, игра = false) {
+    касание = null
+    лист.replaceChildren()
     меню.hidden = false
-    ручки.hidden = true
-    узел('h2', '', заголовок, меню)
-    узел('p', '', текст, меню)
-    узел('button', 'главная', 'Убегать · добежать до финиша', меню).onclick = () => старт('бегу')
-    узел('button', 'главная', 'Догонять · поймать до финиша', меню).onclick = () => старт('догоняю')
-    узел(
-      'p',
-      '',
-      'Влево и вправо — сменить дорожку. Вверх — прыжок через пешек. Вниз — подкат под арку. Ладью можно только обойти.',
-      меню,
+    ручки.hidden = верх.hidden = бонус.hidden = весть.hidden = true
+    узел('small', '', 'ХОД КОНЁМ   /   ЭКСПРЕСС КОРОНЫ', лист)
+    узел('h2', '', title, лист)
+    узел('p', '', body, лист)
+    if (игра) {
+      кнопка(лист, 'Продолжить', играть, 'главная')
+      кнопка(лист, 'Начать заново', () => старт(забег.роль))
+    } else {
+      const repeat = забег?.роль
+      кнопка(лист, repeat ? 'Ещё раз' : 'На рекорд', () => старт(repeat || 'марафон'), 'главная')
+      if (!repeat) {
+        const pair = узел('div', 'пара', '', лист)
+        кнопка(pair, 'Убегать', () => старт('бегу'))
+        кнопка(pair, 'Догонять', () => старт('догоняю'))
+        узел(
+          'p',
+          '',
+          'Свайп или стрелки. Вверх — прыжок, вниз — подкат. Собери 25 монет и включи щит двойным касанием.',
+          лист,
+        )
+      }
+    }
+    if (забег) кнопка(лист, 'Выбрать режим', выбор)
+    кнопка(лист, 'Во дворец', закрыть, 'домой')
+  }
+  function выбор() {
+    забег = null
+    частицы.length = 0
+    экран(
+      'Забег',
+      'Три жизни в бесконечном забеге или погоня на 1 200 м. Обходи вагоны и забегай на крыши по трапам.',
     )
-    узел('button', '', 'Выйти во дворец', меню).onclick = закрыт_
+  }
+  function стоп() {
+    if (забег && меню.hidden)
+      экран('Пауза', Math.floor(забег.поз) + ' м   ·   Монеты ' + забег.монет, true)
   }
   function конец() {
-    итогПоказан = true
     const с = забег,
-      победа = с.итог === 'победа'
-    показатМеню(
-      победа ? 'Победа!' : роль === 'бегу' ? 'Тебя поймали' : 'Соперник убежал',
-      (роль === 'бегу'
-        ? победа
-          ? 'Ты добежал до финиша, ' + соперник + ' не догнал.'
-          : соперник + ' догнал тебя на ' + Math.round(с.поз) + ' м из ' + ДЛИНА + '.'
-        : победа
-          ? 'Ты поймал соперника по имени ' + соперник + ' за ' + Math.round(с.время) + ' с.'
-          : соперник + ' добежал до финиша раньше.') +
-        '   Монеты · ' +
-        с.монет +
-        '   ·   Ошибок · ' +
-        с.удары,
-    )
+      d = Math.floor(с.поз),
+      итог = d + ' м   ·   Монеты ' + с.монет + '   ·   ' + Math.round(с.время) + ' с'
+    if (с.роль === 'марафон') {
+      let рекорд = 0
+      try {
+        рекорд = Number(localStorage.getItem('hk.runner.best')) || 0
+        localStorage.setItem('hk.runner.best', String(Math.max(d, рекорд)))
+      } catch {}
+      экран(
+        d > рекорд ? 'Рекорд!' : 'Финиш',
+        итог + '   ·   Лучший забег на устройстве ' + Math.max(d, рекорд) + ' м',
+      )
+    } else
+      экран(
+        с.итог === 'победа' ? 'Победа!' : с.роль === 'бегу' ? 'Тебя догнали' : 'Цель ушла',
+        итог + '   ·   Соперник — ' + соперник,
+      )
   }
-  function закрыт_() {
+  function закрыть() {
     if (закрыт) return
     закрыт = true
     cancelAnimationFrame(кадр)
-    removeEventListener('keydown', клавиша)
+    removeEventListener('keydown', клавиша, true)
     removeEventListener('resize', размер)
-    рисовалщик.dispose()
-    рисовалщик.forceContextLoss?.()
+    document.removeEventListener('visibilitychange', скрыто)
+    мир.remove(я.опора, он.опора)
+    // Материалы и геометрия аватаров принадлежат дворцу.
+    for (const кто of [я, он]) {
+      for (const mat of кто.materials.values()) mat.dispose()
+      кто.с.рот.geometry.dispose()
+    }
+    мир.add(щит, кольцо)
+    const owned = new Set()
+    мир.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose()
+      if (o.isMesh) {
+        owned.add(o.geometry)
+        owned.add(o.material)
+        if (o.material.map) owned.add(o.material.map)
+      }
+    })
+    for (const res of owned) res.dispose()
+    sun.shadow.dispose()
+    render.dispose()
+    render.forceContextLoss?.()
     окно.close()
     окно.remove()
     document.body.classList.remove('вЗабеге')
     выход?.()
   }
   const ход = {
-    влево: () => забег?.влево(),
-    вправо: () => забег?.вправо(),
-    прыжок: () => забег?.прыжок(),
-    подкат: () => забег?.скольжение(),
+    влево: () => забег.влево(),
+    вправо: () => забег.вправо(),
+    прыжок: () => забег.прыжок(),
+    подкат: () => забег.скольжение(),
+    щит: () => забег.включитьЩит(),
   }
-  function клавиша(с) {
-    const дело = {
-      ArrowLeft: 'влево',
-      KeyA: 'влево',
-      ArrowRight: 'вправо',
-      KeyD: 'вправо',
-      ArrowUp: 'прыжок',
-      KeyW: 'прыжок',
-      Space: 'прыжок',
-      ArrowDown: 'подкат',
-      KeyS: 'подкат',
-    }[с.code]
-    if (с.code === 'Escape') return закрыт_()
-    if (!дело || !забег || забег.итог) return
-    с.preventDefault()
-    ход[дело]()
+  const keys = {
+    ArrowLeft: 'влево',
+    KeyA: 'влево',
+    ArrowRight: 'вправо',
+    KeyD: 'вправо',
+    ArrowUp: 'прыжок',
+    KeyW: 'прыжок',
+    Space: 'прыжок',
+    ArrowDown: 'подкат',
+    KeyS: 'подкат',
+    KeyE: 'щит',
+  }
+  function клавиша(e) {
+    const дело = keys[e.code]
+    if (!дело && !['Escape', 'KeyP'].includes(e.code)) return
+    e.stopPropagation()
+    if (!меню.hidden && дело) return
+    e.preventDefault()
+    if (e.repeat) return
+    if (дело) ход[дело]()
+    else if (меню.hidden) стоп()
+    else if (забег && !забег.итог) играть()
+    else закрыть()
   }
   for (const [знак, дело, куда] of [
     ['←', 'влево', левые],
@@ -485,39 +562,64 @@ export function запуститЗабег({
     ['↓', 'подкат', правые],
     ['↑', 'прыжок', правые],
   ]) {
-    const кнопка = узел('button', '', знак, куда)
-    кнопка.setAttribute('aria-label', дело)
-    кнопка.addEventListener('pointerdown', (с) => {
-      с.preventDefault()
-      с.stopPropagation()
+    const btn = узел('button', '', '', куда)
+    btn.style.setProperty('--dir', { '←': -90, '→': 90, '↓': 180, '↑': 0 }[знак] + 'deg')
+    btn.setAttribute('aria-label', дело)
+    btn.onpointerdown = (e) => {
+      e.preventDefault()
       ход[дело]()
-    })
+    }
+    btn.onclick = (e) => {
+      if (!e.detail) ход[дело]()
+    }
   }
-  let касание = null
-  холст.addEventListener('pointerdown', (с) => (касание = [с.clientX, с.clientY]))
-  холст.addEventListener('pointerup', (с) => {
-    if (!касание) return
-    const dx = с.clientX - касание[0],
-      dy = с.clientY - касание[1]
+  холст.onpointerdown = (e) => {
+    if (!меню.hidden || !e.isPrimary) return
+    холст.setPointerCapture(e.pointerId)
+    касание = { x: e.clientX, y: e.clientY, id: e.pointerId }
+  }
+  холст.onpointermove = (e) => {
+    if (касание?.id !== e.pointerId) return
+    const dx = e.clientX - касание.x,
+      dy = e.clientY - касание.y
+    if (Math.hypot(dx, dy) < 20) return
     касание = null
-    if (Math.hypot(dx, dy) < 22) return
+    двойной = -1000
     if (Math.abs(dx) > Math.abs(dy)) ход[dx < 0 ? 'влево' : 'вправо']()
     else ход[dy < 0 ? 'прыжок' : 'подкат']()
+  }
+  холст.onpointerup = (e) => {
+    холст.onpointermove(e)
+    if (касание?.id !== e.pointerId) return
+    касание = null
+    if (e.timeStamp - двойной < 310) ход.щит()
+    двойной = e.timeStamp
+  }
+  холст.onpointercancel = () => {
+    касание = null
+  }
+  холст.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault()
+    стоп()
   })
-  стоп.onclick = закрыт_
-  addEventListener('keydown', клавиша)
+  пауза.onclick = стоп
+  бонус.onclick = () => {
+    if (забег.заряд < 25 && !забег.щит) известие('Нужно 25 монет')
+    else ход.щит()
+  }
+  function скрыто() {
+    if (document.hidden) стоп()
+  }
+  document.addEventListener('visibilitychange', скрыто)
+  addEventListener('keydown', клавиша, true)
   addEventListener('resize', размер)
   размер()
-  верх.hidden = true
-  показатМеню(
-    'Шахматный забег',
-    'Длинная дорога из клеток, ' + ДЛИНА + ' метров до короны. Соперник · ' + соперник + '.',
-  )
+  выбор()
   прошлый = performance.now()
   кадр = requestAnimationFrame(цикл)
   return {
     старт,
-    закрыт: закрыт_,
+    закрыт: закрыть,
     get забег() {
       return забег
     },
