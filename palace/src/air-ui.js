@@ -24,7 +24,7 @@ export const ui = `
 #flight .mode{font-size:16px;padding:16px 20px}
 #flight .minor{border:0;background:none;padding:9px 0;opacity:.9;min-height:36px}
 #flight .under{margin-top:14px;gap:20px}
-#flight .right{position:absolute;right:var(--pad);top:max(var(--pad),env(safe-area-inset-top));display:flex;gap:8px;z-index:4}
+#flight .right{position:absolute;right:var(--pad);top:max(var(--pad),var(--поле-верх, env(safe-area-inset-top)));display:flex;gap:8px;z-index:4}
 #flight .info{display:flex;justify-content:center;align-items:center;background:#031126aa;padding:12px}
 #flight .paper{border-radius:18px;background:linear-gradient(130deg,#172e48,#0b192e);padding:clamp(16px,4vmin,36px);border:1px solid #b4d7ff3b;width:480px;max-width:100%;max-height:95dvh;overflow:auto;touch-action:pan-y;color:#d7e6f7;box-shadow:0 20px 60px #020d2280}
 #flight .paper *{touch-action:pan-y}

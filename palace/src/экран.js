@@ -43,6 +43,9 @@ export const вРамке = (() => {
 })()
 
 export function защититЭкран() {
+  if (вРамке)
+    for (const край of ['верх', 'низ', 'лево', 'право'])
+      document.documentElement.style.setProperty('--поле-' + край, '0px')
   for (const событие of ['contextmenu', 'selectstart', 'dragstart'])
     document.addEventListener(
       событие,

@@ -159,7 +159,7 @@ footer {
   position: absolute;
   left: 3vw;
   right: 3vw;
-  top: max(15px, env(safe-area-inset-top));
+  top: max(15px, var(--поле-верх, env(safe-area-inset-top)));
 }
 header > * {
   background: #102825ec;
@@ -187,7 +187,7 @@ header > * {
 }
 footer {
   top: auto;
-  bottom: max(20px, env(safe-area-inset-bottom));
+  bottom: max(20px, var(--поле-низ, env(safe-area-inset-bottom)));
   align-items: flex-end;
 }
 #stick {
@@ -283,7 +283,7 @@ footer {
 }
 #lens {
   position: absolute;
-  top: calc(max(15px, env(safe-area-inset-top)) + 56px);
+  top: calc(max(15px, var(--поле-верх, env(safe-area-inset-top))) + 56px);
   right: 3vw;
   border-radius: 30px;
   min-width: 66px;
@@ -299,7 +299,7 @@ footer {
 #follow {
   position: absolute;
   right: 3vw;
-  top: calc(max(15px, env(safe-area-inset-top)) + 104px);
+  top: calc(max(15px, var(--поле-верх, env(safe-area-inset-top))) + 104px);
   min-width: 66px;
   padding: 9px 10px;
   border: 1px solid #ffe7ada1;
@@ -1437,7 +1437,7 @@ dialog::backdrop {
 #hud #people,
 #signal {
   position: fixed;
-  top: max(15px, env(safe-area-inset-top));
+  top: max(15px, var(--поле-верх, env(safe-area-inset-top)));
   font-weight: 700;
   left: 50%;
   translate: -50% 0;
@@ -1922,7 +1922,7 @@ header > * {
 #hud #together {
   position: fixed;
   left: 3vw;
-  top: max(76px, calc(env(safe-area-inset-top) + 68px));
+  top: max(76px, calc(var(--поле-верх, env(safe-area-inset-top)) + 68px));
   font-size: 14px;
   background: #12382fee;
   color: #ffdf94;
@@ -1937,7 +1937,7 @@ header > * {
   color: #fff6da;
   background: #0c282deb;
   border-radius: 22px;
-  top: calc(env(safe-area-inset-top) + 84px);
+  top: calc(var(--поле-верх, env(safe-area-inset-top)) + 84px);
   padding: 9px 15px;
   font: 700 14px system-ui;
   pointer-events: auto;
@@ -1987,7 +1987,7 @@ dialog.liteGame canvas {
 .litePad {
   display: flex;
   position: absolute;
-  bottom: max(20px, env(safe-area-inset-bottom));
+  bottom: max(20px, var(--поле-низ, env(safe-area-inset-bottom)));
   left: 3vw;
   gap: 7px;
   z-index: 4;
@@ -2193,7 +2193,7 @@ dialog.liteGame canvas {
 #palaceDock .postbox {
   left: 50%;
   transform: translateX(-50%);
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: max(12px, var(--поле-низ, env(safe-area-inset-bottom)));
   width: min(335px, 94vw);
 }
 #palaceDock :is(.postbox div, form, .audioButtons) {
@@ -2247,7 +2247,7 @@ dialog.liteGame canvas {
 }
 @media (max-width: 530px) {
   #palaceDock .postbox:not(.expanded) {
-    bottom: calc(178px + env(safe-area-inset-bottom));
+    bottom: calc(178px + var(--поле-низ, env(safe-area-inset-bottom)));
     width: min(292px, 83vw);
   }
   #palaceDock .postbox:not(.expanded) button {
@@ -2257,7 +2257,7 @@ dialog.liteGame canvas {
   }
 }
 #palaceDock .audioButtons {
-  right: max(10px, env(safe-area-inset-right));
+  right: max(10px, var(--поле-право, env(safe-area-inset-right)));
   top: 178px;
   flex-direction: row-reverse;
 }
@@ -2292,7 +2292,7 @@ dialog.liteGame canvas {
 }
 #palaceDock .soundOptions {
   right: 10px;
-  top: max(55px, env(safe-area-inset-top));
+  top: max(55px, var(--поле-верх, env(safe-area-inset-top)));
   width: min(298px, 95vw);
   padding: 13px;
   display: grid;
@@ -2317,12 +2317,12 @@ dialog.liteGame canvas {
 }
 dialog #palaceDock .audioButtons {
   top: auto;
-  bottom: max(13px, env(safe-area-inset-bottom));
+  bottom: max(13px, var(--поле-низ, env(safe-area-inset-bottom)));
 }
 :is(#flight, #racing) #palaceDock .audioButtons {
   bottom: auto;
   right: auto;
-  left: max(9px, env(safe-area-inset-left));
+  left: max(9px, var(--поле-лево, env(safe-area-inset-left)));
   top: 137px;
   flex-direction: row;
 }
@@ -2332,7 +2332,7 @@ dialog #palaceDock .audioButtons {
 }
 @media (max-height: 530px) {
   #palaceDock .audioButtons {
-    top: calc(max(15px, env(safe-area-inset-top)) + 104px);
+    top: calc(max(15px, var(--поле-верх, env(safe-area-inset-top))) + 104px);
     right: calc(3vw + 74px);
   }
   :is(#flight, #racing) #palaceDock .audioButtons {
@@ -2438,7 +2438,7 @@ dialog #palaceDock .audioButtons {
 }
 
 @media (min-width: 521px) {
-  #hud #together { left: calc(3vw + 104px); top: max(76px, calc(env(safe-area-inset-top) + 68px)); }
+  #hud #together { left: calc(3vw + 104px); top: max(76px, calc(var(--поле-верх, env(safe-area-inset-top)) + 68px)); }
 }
 @media (min-width: 521px) and (max-width: 970px) and (min-height: 531px) {
   #hud #together { left: 3vw; top: 177px; }

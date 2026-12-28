@@ -9,7 +9,7 @@ export const design = `<style>
 #racing button:active,#racing button.pressed{background:#e2ff97;color:#081414;transform:scale(.96)}
 #racing .lime,#racing .choice.sel{background:var(--acid);color:#15221d;border-color:transparent}
 #racing .raceRow{display:flex;align-items:center;gap:9px}
-#racing .raceBar{position:absolute;top:max(16px,env(safe-area-inset-top));left:var(--g);right:var(--g);justify-content:space-between;z-index:3}
+#racing .raceBar{position:absolute;top:max(16px,var(--поле-верх, env(safe-area-inset-top)));left:var(--g);right:var(--g);justify-content:space-between;z-index:3}
 #racing .raceBar button{font-size:13px}
 #racing #garage{background:linear-gradient(90deg,#05121cee,rgba(8,19,28,.65) 29%,transparent 68%),linear-gradient(0deg,#0b0d15aa,transparent 25%);display:flex;align-items:center;padding:70px var(--g) 10px}
 #racing .menu{width:clamp(320px,35vw,465px)}
@@ -39,7 +39,7 @@ export const design = `<style>
 #racing h2{margin:6px 0 10px;font-size:30px}
 #racing #statsD{margin:10px 0 21px;color:#ccdae3}
 #racing .sheet button{flex:1;margin:3px 0;width:100%}
-#racing #touchD{display:none;position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:var(--g);right:var(--g);justify-content:space-between;align-items:end}
+#racing #touchD{display:none;position:absolute;bottom:max(20px,var(--поле-низ, env(safe-area-inset-bottom)));left:var(--g);right:var(--g);justify-content:space-between;align-items:end}
 #racing #touchD button{height:clamp(60px,10vw,88px);width:clamp(55px,8.8vw,85px);font-size:24px;padding:0;border-radius:22px}
 #racing #touchD button[data-hold=up]{height:clamp(79px,13vw,119px);background:#c5ff799c;color:#10201e;font-size:16px}
 #racing #touchD button[data-hold=boost]{position:absolute;right:0;bottom:calc(100% + 10px);font-size:12px;height:43px;border-radius:13px;color:var(--acid)}
@@ -57,7 +57,7 @@ export const design = `<style>
 #racing .raceBar button{padding:8px 11px;font-size:12px}
 }
 @media(max-width:620px) and (orientation:portrait){
-#racing #garage{align-items:end;background:linear-gradient(0deg,#071623 0%,#07131fba 35%,transparent 65%);padding-bottom:max(22px,env(safe-area-inset-bottom))}
+#racing #garage{align-items:end;background:linear-gradient(0deg,#071623 0%,#07131fba 35%,transparent 65%);padding-bottom:max(22px,var(--поле-низ, env(safe-area-inset-bottom)))}
 #racing .menu{width:100%}
 #racing h1{margin:2px 0 12px;font-size:clamp(38px,6vh,62px)}
 #racing #model{right:var(--g);bottom:calc(232px + 4.6vh);font-size:14px}

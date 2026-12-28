@@ -69,13 +69,30 @@ SOFTWARE.
     for (const ключ of ['solo', 'arena']) if (параметры.has(ключ)) чистые.set(ключ, параметры.get(ключ))
     history.replaceState(null, '', location.pathname + (чистые.size ? '?' + чистые : ''))
     let печатает = false
+    const зонд = document.createElement('div')
+    зонд.style.cssText =
+      'position:fixed;left:0;top:0;width:100vw;height:100vh;visibility:hidden;pointer-events:none;box-sizing:border-box;' +
+      'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'
+    document.body.append(зонд)
     const уложит = () => {
-      const ширина = innerWidth,
-        высота = innerHeight,
-        стоя = высота > ширина && !печатает
-      рамка.style.width = (стоя ? высота : ширина) + 'px'
-      рамка.style.height = (стоя ? ширина : высота) + 'px'
-      рамка.style.transform = стоя ? 'translateX(' + ширина + 'px) rotate(90deg)' : 'none'
+      const стиль = getComputedStyle(зонд),
+        край = (имя) => parseFloat(стиль[имя]) || 0,
+        ширина = innerWidth
+      let высота = innerHeight
+      if (navigator.standalone === true) {
+        высота = Math.max(высота, зонд.offsetHeight)
+        if (Math.abs(ширина - screen.width) < 1) высота = Math.max(высота, screen.height)
+      }
+      const лево = край('paddingLeft'),
+        верх = край('paddingTop'),
+        ш = ширина - лево - край('paddingRight'),
+        в = высота - верх - край('paddingBottom'),
+        стоя = в > ш && !печатает
+      рамка.style.left = лево + 'px'
+      рамка.style.top = верх + 'px'
+      рамка.style.width = (стоя ? в : ш) + 'px'
+      рамка.style.height = (стоя ? ш : в) + 'px'
+      рамка.style.transform = стоя ? 'translateX(' + ш + 'px) rotate(90deg)' : 'none'
     }
     addEventListener('resize', уложит)
     visualViewport?.addEventListener('resize', уложит)
