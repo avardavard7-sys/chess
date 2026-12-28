@@ -33,19 +33,23 @@ async function bundle(entry, options = {}) {
     publicPath: base,
     ...options,
   })
-  const [output] = Object.entries(result.metafile.outputs).find(([, meta]) => meta.entryPoint === entry)
+  const [output] = Object.entries(result.metafile.outputs).find(
+    ([, meta]) => meta.entryPoint === entry,
+  )
   return base + basename(output)
 }
+const mic = await bundle('palace/src/mic.js')
 const worker = await bundle('palace/src/worker.js')
 const [js, css] = await Promise.all([
   bundle('palace/src/app.js', {
     format: 'esm',
     define: {
+      PALACE_MIC: JSON.stringify(mic),
       PALACE_CHESS_WORKER: JSON.stringify(worker),
       'process.env.NEXT_PUBLIC_SUPABASE_URL': JSON.stringify(url),
       'process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY': JSON.stringify(key),
     },
-    loader: { '.png': 'file', '.bin': 'file' },
+    loader: { '.png': 'file', '.bin': 'file', '.mp3': 'file' },
   }),
   bundle('palace/style.css', { loader: { '.png': 'file' } }),
 ])

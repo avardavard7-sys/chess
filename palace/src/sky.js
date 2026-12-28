@@ -88,6 +88,15 @@ export function optics(renderer, scene, cam, water, low) {
  vec3 d=normalize(pos-eye);
  float z=length(pos-eye);
  vec2 p=pos.xz*vec2(.085,.204), u=p;
+ if(lite>.5){
+ vec2 q=u+tick*vec2(.27,.14);
+ vec2 ripple=vec2(noise(q),noise(q*1.75))-.5;
+ vec3 reflected=reflect(d,normalize(vec3(ripple.x*.23,1.,ripple.y*.23)));
+ float spec=max(dot(star,reflected),0.);
+ vec3 ocean=mix(vec3(.009,.088,.13),vec3(.36,.48,.61),pow(1.-abs(d.y),4.));
+ gl_FragColor=vec4(ocean*(1.+ripple.x*.29)+vec3(1.,.7,.37)*pow(spec,120.)*1.8,1.);
+ return;
+ }
  float h=waves(u);
  vec2 g=vec2(waves(u+vec2(.15,0.)),waves(u+vec2(0.,.15)))-h;
  vec3 N=normalize(vec3(g.x*.41,1.,g.y*.57));
@@ -185,10 +194,12 @@ export function optics(renderer, scene, cam, water, low) {
  float mu=max(0.,dot(dir,star));
  if(raw>=.9999999)c=sky(dir);
  else{
+ if(lite<.5){
  vec2 dv=(tc-.5)*.051*speed+vec2(lean*.011,0.);
  dv*=smoothstep(35.,95.,z);
  for(int j=1;j<=5;j++)c+=texture2D(image,tc-dv*float(j)*.2).rgb;
  c/=6.;
+ }
  vec3 fog=mix(vec3(.19,.308,.569),vec3(.69,.449,.32),pow(mu,12.));
  float f=1.-exp(-.000086*z);
  float altitude=eye.y+dir.y*z;
@@ -197,9 +208,9 @@ export function optics(renderer, scene, cam, water, low) {
  f+=mist*.15*(1.-f);
  c=mix(c,fog,f);
  c+=vec3(.25,.14,.064)*pow(mu,35.)*f;
- c=mix(c,sky(dir),smoothstep(12700.,16200.,z));
+ if(z>9400.)c=mix(c,sky(dir),smoothstep(lite>.5?9400.:12700.,lite>.5?11700.:16200.,z));
  }
- if(z>42.){
+ if(z>42. && lite<.5){
  vec4 cloud=texture2D(vapor,tc)*4.;
  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
  if(i!=0||j!=0)cloud+=texture2D(vapor,tc+vec2(float(i),float(j))*texel*1.24);
@@ -244,7 +255,10 @@ export function optics(renderer, scene, cam, water, low) {
         reflection.up.y *= -1
         reflection.lookAt(d.add(reflection.position))
         reflection.updateMatrixWorld()
-        uni.project.value.multiplyMatrices(reflection.projectionMatrix, reflection.matrixWorldInverse)
+        uni.project.value.multiplyMatrices(
+          reflection.projectionMatrix,
+          reflection.matrixWorldInverse,
+        )
         water.visible = false
         renderer.setRenderTarget(mirror)
         renderer.setClearColor(0xffffff)
@@ -254,8 +268,10 @@ export function optics(renderer, scene, cam, water, low) {
       renderer.setRenderTarget(rt)
       renderer.setClearColor(0x324960)
       renderer.render(scene, cam)
-      renderer.setRenderTarget(vapor)
-      renderer.render(cloudScene, flat)
+      if (!uni.lite.value) {
+        renderer.setRenderTarget(vapor)
+        renderer.render(cloudScene, flat)
+      }
       renderer.setRenderTarget(null)
       renderer.render(post, flat)
     },

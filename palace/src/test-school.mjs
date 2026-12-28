@@ -30,7 +30,20 @@ assert.deepEqual(
 )
 assert.equal(friendsInHall(school, [{ uid: 'b', id: 514, online: true }])[0].player.id, 514)
 assert.equal(relations('a', list, []).find((f) => f.uid === 'c').name, 'Игрок школы')
-const tables = { friendships: structuredClone(list), messages: [], profiles }
+const tables = {
+  friendships: structuredClone(list),
+  messages: [],
+  profiles,
+  game_invites: [
+    {
+      guest_id: 'a',
+      status: 'waiting',
+      host_id: 'b',
+      invite_code: 'ABCD23',
+      created_at: new Date().toISOString(),
+    },
+  ],
+}
 let fail = false
 const db = {
   from(table) {
@@ -86,6 +99,7 @@ const db = {
 }
 const dir = schoolDirectory(db, 'a')
 await dir.refresh()
+assert.equal(dir.invites[0].invite_code, 'ABCD23')
 assert.equal(await dir.change('e', 'accept'), false)
 assert.equal(await dir.change('d', 'accept'), true)
 assert.equal(dir.get('d').status, 'friend')

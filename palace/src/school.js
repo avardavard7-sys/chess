@@ -46,7 +46,7 @@ async function checked(request) {
 }
 
 export function schoolDirectory(db, uid) {
-  const directory = { items: [], loading: true, error: false, version: 0, mail: 0 }
+  const directory = { items: [], invites: [], loading: true, error: false, version: 0, mail: 0 }
   let syncing,
     dirty = false,
     stamp = '',
@@ -54,7 +54,7 @@ export function schoolDirectory(db, uid) {
     updated = 0
   const busy = new Set()
   const read = async () => {
-    const [rows, unread] = await Promise.all([
+    const [rows, unread, invites] = await Promise.all([
       checked(
         db
           .from('friendships')
@@ -62,11 +62,34 @@ export function schoolDirectory(db, uid) {
           .or('user_id.eq.' + uid + ',friend_id.eq.' + uid)
           .in('status', ['accepted', 'pending']),
       ),
-      checked(db.from('messages').select('sender_id').eq('receiver_id', uid).eq('read', false)).catch(
-        () => [],
-      ),
+      checked(
+        db
+          .from('messages')
+          .select('id,sender_id,text')
+          .eq('receiver_id', uid)
+          .eq('read', false)
+          .order('created_at', { ascending: false })
+          .limit(200),
+      ).catch(() => []),
+      checked(
+        db
+          .from('game_invites')
+          .select('id,host_id,invite_code,created_at,tc_min,tc_inc')
+          .eq('guest_id', uid)
+          .eq('status', 'waiting')
+          .order('created_at', { ascending: false })
+          .limit(30),
+      ).catch(() => null),
     ])
-    const ids = Array.from(new Set(rows.map((r) => (r.user_id === uid ? r.friend_id : r.user_id))))
+    const live = (invites ?? directory.invites).filter(
+      (i) => Date.parse(i.created_at) + 180000 > Date.now() && /^[A-Z0-9]{6}$/.test(i.invite_code),
+    )
+    const ids = Array.from(
+      new Set([
+        ...rows.map((r) => (r.user_id === uid ? r.friend_id : r.user_id)),
+        ...live.map((i) => i.host_id),
+      ]),
+    )
     const profiles = []
     for (let i = 0; i < ids.length; i += 80) {
       profiles.push(
@@ -78,11 +101,20 @@ export function schoolDirectory(db, uid) {
         )),
       )
     }
+    directory.invites = live.map((i) => ({
+      ...i,
+      name: profiles.find((p) => p.id === i.host_id)?.username || 'Игрок школы',
+    }))
     const counts = new Map()
-    for (const { sender_id } of unread) counts.set(sender_id, (counts.get(sender_id) || 0) + 1)
+    for (const msg of unread) {
+      if (!counts.has(msg.sender_id)) counts.set(msg.sender_id, [])
+      counts.get(msg.sender_id).push(msg)
+    }
     return relations(uid, rows, profiles).map((c) => ({
       ...c,
-      unread: c.status === 'friend' ? counts.get(c.uid) || 0 : 0,
+      unread: c.status === 'friend' ? counts.get(c.uid)?.length || 0 : 0,
+      latest: c.status === 'friend' ? counts.get(c.uid)?.[0] : null,
+      unreadIds: counts.get(c.uid)?.map((m) => m.id) || [],
     }))
   }
   function refresh(force = false) {
@@ -102,7 +134,7 @@ export function schoolDirectory(db, uid) {
         }
         directory.loading = false
         updated = Date.now()
-        const key = JSON.stringify([directory.items, directory.error])
+        const key = JSON.stringify([directory.items, directory.error, directory.invites])
         if (key !== stamp) {
           stamp = key
           directory.version++
@@ -137,6 +169,11 @@ export function schoolDirectory(db, uid) {
         },
       )
     }
+    channel.on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'game_invites', filter: 'guest_id=eq.' + uid },
+      schedule,
+    )
     channel.subscribe()
     window.addEventListener('online', schedule)
     document.addEventListener('visibilitychange', () => {
@@ -218,7 +255,9 @@ export function schoolDirectory(db, uid) {
     await refresh(true)
     if (directory.error || get(other)?.status !== 'friend' || !text.trim() || text.length > 240)
       throw Error()
-    await checked(db.from('messages').insert({ sender_id: uid, receiver_id: other, text: text.trim() }))
+    await checked(
+      db.from('messages').insert({ sender_id: uid, receiver_id: other, text: text.trim() }),
+    )
     directory.mail++
   }
   return Object.assign(directory, { listen, refresh, get, change, messages, markRead, write })

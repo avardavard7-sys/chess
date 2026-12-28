@@ -1,6 +1,6 @@
 const pendingKey = 'hk:google:pending:v1'
 const invite = (c) => (/^[a-f0-9]{12}$/.test(c || '') ? c : null)
-const avatarIndex = (i) => (Number.isInteger(i) && i >= 0 && i < 6 ? i : 0)
+const avatarIndex = (i) => (Number.isInteger(i) && i >= 0 && i < 12 ? i : 0)
 export async function selectGoogle(auth, avatar) {
   const arena = invite(new URLSearchParams(location.search).get('arena'))
   try {

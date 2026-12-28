@@ -177,15 +177,14 @@ export class Round {
       }
       if (b.outcome !== undefined) this.finish(b.outcome)
     }
+    const cadence = this.leader ? 104 : 115
     if (
-      this.send(
-        { input: this.input, world: this.leader ? b.pack() : undefined },
-        this.leader ? 104 : 115,
-      )
+      clock() - this.sent >= cadence &&
+      this.send({ input: this.input, world: this.leader ? b.pack() : undefined }, cadence)
     )
       this.input = {}
     const lag = this.leader ? 0 : Math.min(0.16, host ? (clock() - host.at) * 0.001 : 0)
-    b.render(s, lag, dt)
+    b.render(s, lag, dt, !this.leader)
     this.note(
       !this.leader && t > 0 && (!host || clock() - host.at > 2400)
         ? 'Ждём связь с ведущим'

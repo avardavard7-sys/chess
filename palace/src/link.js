@@ -50,10 +50,11 @@ export function packet(d) {
     finite(m.v, 140)
   )
     car = { d: m.d, u: m.u, yaw: m.yaw, lift: m.lift, v: m.v, r: !!m.r }
-  return { x, y, z, face, avatar, air, car }
+  return { x, y, z, face, avatar: d.elf === true ? avatar + 6 : avatar, air, car }
 }
 export function connection() {
-  if (location.protocol === 'file:' || new URLSearchParams(location.search).has('solo')) return offline()
+  if (location.protocol === 'file:' || new URLSearchParams(location.search).has('solo'))
+    return offline()
   const callback = googleReturn()
   const db = createBrowserClient(URL_SCHOOL, PUBLIC_KEY, { auth: { flowType: 'pkce' } })
   const api = {}
@@ -73,19 +74,26 @@ export function connection() {
     backoff = 0
   const outgoing = () => subs.get(session?.user.id)
   function watch(uid) {
-    const ch = db.channel('hk:v1:p:' + uid, { config: { private: true, broadcast: { self: false } } })
+    const ch = db.channel('hk:v1:p:' + uid, {
+      config: { private: true, broadcast: { self: false } },
+    })
     subs.set(uid, ch)
     ch.on('broadcast', { event: 'play' }, ({ payload }) => {
       const sender = view?.users.find((p) => p.uid === uid)
       if (sender && subs.get(uid) === ch) api.receiveRound?.(sender.id, payload)
     })
+      .on('broadcast', { event: 'voice' }, ({ payload }) => {
+        if (subs.get(uid) === ch && uid !== session?.user.id) api.onVoice?.(uid, payload)
+      })
       .on('broadcast', { event: 'pos' }, ({ payload }) => {
         const data = packet(payload)
         if (data && subs.get(uid) === ch) pos.set(uid, { data, at: performance.now() })
       })
       .subscribe((status) => {
-        if (uid === session?.user.id && ch === outgoing())
+        if (uid === session?.user.id && ch === outgoing()) {
           sendChannel = status === 'SUBSCRIBED' ? ch : null
+          if (sendChannel) api.voiceReady?.()
+        } else if (status === 'SUBSCRIBED' && sendChannel) api.voiceReady?.()
       })
   }
   function listen() {
@@ -119,7 +127,9 @@ export function connection() {
   function channels() {
     const visible = new Set(
       view.users
-        .filter((p) => p.online && (view.arena?.phase !== 'run' || view.arena.players.includes(p.id)))
+        .filter(
+          (p) => p.online && (view.arena?.phase !== 'run' || view.arena.players.includes(p.id)),
+        )
         .map((p) => p.uid),
     )
     for (const [id, ch] of subs)
@@ -139,7 +149,9 @@ export function connection() {
       const result = await db.auth.signInWithPassword({ email, password })
       if (result.error)
         throw Error(
-          result.error.status === 400 ? 'Проверь логин и пароль' : 'Не удалось войти. Проверь интернет.',
+          result.error.status === 400
+            ? 'Проверь логин и пароль'
+            : 'Не удалось войти. Проверь интернет.',
         )
       data = result.data
     }
@@ -149,7 +161,14 @@ export function connection() {
   }
   function publish(req, now) {
     if (view?.arena?.phase === 'run' || !sendChannel || !req.pos || document.hidden) return
-    const data = { ...req.pos, air: req.air || null, car: req.car || null }
+    // Keep six base slots on the deployed edge and send the outfit with live position.
+    const data = {
+      ...req.pos,
+      elf: req.pos.avatar >= 6,
+      avatar: req.pos.avatar % 6,
+      air: req.air || null,
+      car: req.car || null,
+    }
     const msg = JSON.stringify(data),
       elapsed = now - lastSent
     if (
@@ -195,6 +214,7 @@ export function connection() {
       (n >= backoff && (n - lastRead >= interval || (desired > rev && n - lastRead > 180)))
     ) {
       const { car, air, ...payload } = req
+      if (req.pos) payload.pos = { ...req.pos, avatar: req.pos.avatar % 6 }
       try {
         const { data, error } = await db.functions.invoke('hk-palace', {
           body: { ...payload, op: req.op || 'sync' },
@@ -236,6 +256,11 @@ export function connection() {
     avatar: callback?.avatar,
     google: (i) => selectGoogle(db.auth, i),
     finishGoogle: () => completeGoogle(db.auth, callback),
+    voice: (payload) => {
+      if (!sendChannel || sendChannel.state !== 'joined') return false
+      sendChannel.send({ type: 'broadcast', event: 'voice', payload }).catch(() => {})
+      return true
+    },
     transmit: (payload) => {
       if (!sendChannel) return false
       sendChannel.send({ type: 'broadcast', event: 'play', payload }).catch(() => {})

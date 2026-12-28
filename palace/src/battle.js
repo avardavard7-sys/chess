@@ -42,7 +42,13 @@ export class Battle {
       a.p.set(Math.sin(theta) * 1330, 3950 + 42 * i, Math.cos(theta) * 1330)
       a.yaw = theta
       a.dir.set(-Math.sin(theta), 0, -Math.cos(theta))
-      return Object.assign(a, { id, nick: room.names[i], track: 0, nextShot: 4 + i * 0.4, lockID: 0 })
+      return Object.assign(a, {
+        id,
+        nick: room.names[i],
+        track: 0,
+        nextShot: 4 + i * 0.4,
+        lockID: 0,
+      })
     })
   }
   ai(a) {
@@ -132,7 +138,11 @@ export class Battle {
         lead.addScaledVector(b.dir, Math.min(0.9, lead.length() / 780) * b.speed).normalize()
         const angle = m.d.angleTo(lead)
         if (angle > 2.05) m.target = 0
-        else m.d.applyAxisAngle(new V().crossVectors(m.d, lead).normalize(), Math.min(angle, 2.25 * dt))
+        else
+          m.d.applyAxisAngle(
+            new V().crossVectors(m.d, lead).normalize(),
+            Math.min(angle, 2.25 * dt),
+          )
       }
       const prev = m.p.clone()
       m.p.addScaledVector(m.d, Math.min(810, 530 + 300 * m.age) * dt)
@@ -156,7 +166,8 @@ export class Battle {
     if (alive.length <= 1) this.outcome = alive[0]?.id || 0
     else if (this.time >= 300) {
       alive.sort((a, b) => b.hp - a.hp || b.kills - a.kills)
-      this.outcome = alive[0].hp === alive[1].hp && alive[0].kills === alive[1].kills ? 0 : alive[0].id
+      this.outcome =
+        alive[0].hp === alive[1].hp && alive[0].kills === alive[1].kills ? 0 : alive[0].id
     }
   }
   pack() {
@@ -200,16 +211,25 @@ export class Battle {
       d: new V().fromArray(v, 6),
     }))
   }
-  render(s, lag, dt) {
+  render(s, lag, dt, remote = false) {
     const a = this.fleet.find((v) => v.id === this.me)
     const f = s.squad ? 1 - Math.exp(-dt * 20) : 1
     s.squad = true
-    s.time = this.time
+    s.time = this.time + lag
     s.free = false
     const copy = (obj, v) => {
       obj.p.lerp(v.p.clone().addScaledVector(v.dir, lag * v.speed), f)
-      for (const k of fields) obj[k] = v[k]
-      obj.dir.copy(v.dir)
+      // Packets arrive at ~9 Hz. Smooth attitude on the client, never feedback into hits.
+      for (const k of fields) {
+        if (remote && obj.id === v.id && (k === 'yaw' || k === 'pitch' || k === 'bank'))
+          obj[k] += wrap(v[k] - obj[k]) * f
+        else obj[k] = v[k]
+      }
+      obj.dir.set(
+        -Math.sin(obj.yaw) * Math.cos(obj.pitch),
+        Math.sin(obj.pitch),
+        -Math.cos(obj.yaw) * Math.cos(obj.pitch),
+      )
       obj.id = v.id
       obj.nick = v.nick
       return obj

@@ -21,7 +21,8 @@ function noise(x, z) {
     v,
   )
 }
-export const channel = (z) => sin(z * 0.00055) * 1330 + sin(z * 0.00142) * 390 + 1800 * sin(z * 0.00022)
+export const channel = (z) =>
+  sin(z * 0.00055) * 1330 + sin(z * 0.00142) * 390 + 1800 * sin(z * 0.00022)
 export const span = (z) =>
   1020 + 245 * cos(z * 0.0013) + 180 * cos(z * 0.0024) + max(0, -sin(z * 0.00046)) * 1240
 export function height(x, z) {
@@ -100,7 +101,7 @@ export function texture(n, draw) {
   m.anisotropy = 4
   return m
 }
-export function terrain(scene) {
+export function terrain(scene, mobile = false) {
   const rnd = rand(61)
   const stone = texture(512, (g, n) => {
     let im = g.createImageData(n, n)
@@ -191,8 +192,17 @@ export function terrain(scene) {
           lit * mix(0.156, 0.953, snow),
           lit * mix(0.193, 1, snow),
         )
-        if (n >= 32 && y > 15 && y < 805 && steep < 1.18 && a < n && b < n && m > 0.21 && f > 0.19) {
-          let count = n === 64 ? 3 : 2
+        if (
+          n >= 32 &&
+          y > 15 &&
+          y < 805 &&
+          steep < 1.18 &&
+          a < n &&
+          b < n &&
+          m > 0.21 &&
+          f > 0.19
+        ) {
+          let count = mobile ? 1 : n === 64 ? 3 : 2
           for (let t = 0; t < count; t++) {
             let u = rnd(),
               v = rnd(),
@@ -263,27 +273,56 @@ export function terrain(scene) {
     scene.add(m)
     return m
   }
+  // Keep the previous LOD until its replacement is ready. Spread tile creation across frames.
+  let queue = []
   function update(p) {
     const a = Math.round(p.x / 1024),
       b = Math.round(p.z / 1024)
-    if (last === a + ',' + b) return
-    last = a + ',' + b
-    let needed = new Set()
-    for (let i = floor(a / 2) - 8; i <= floor(a / 2) + 8; i++)
-      for (let j = floor(b / 2) - 8; j <= floor(b / 2) + 8; j++) {
-        let r = hypot(i + 0.5 - a / 2, j + 0.5 - b / 2)
-        if (r > 8.15) continue
-        const n = r < 1.8 ? 64 : r < 2.9 ? 32 : r < 4.3 ? 16 : 8
-        let key = i + ',' + j + ',' + n
-        needed.add(key)
-        if (!cache.has(key)) cache.set(key, land(i, j, n))
-      }
-    for (let [key, m] of cache)
-      if (!needed.has(key)) {
-        scene.remove(m)
-        m.traverse((o) => o.geometry.dispose())
-        cache.delete(key)
-      }
+    const cold = !last
+    if (last !== a + ',' + b) {
+      last = a + ',' + b
+      const needed = new Set()
+      queue = []
+      const radius = mobile ? 6.6 : 8.15
+      for (let i = floor(a / 2) - 8; i <= floor(a / 2) + 8; i++)
+        for (let j = floor(b / 2) - 8; j <= floor(b / 2) + 8; j++) {
+          const r = hypot(i + 0.5 - a / 2, j + 0.5 - b / 2)
+          if (r > radius) continue
+          const n = mobile
+            ? r < 1.55
+              ? 40
+              : r < 2.9
+                ? 20
+                : r < 4
+                  ? 12
+                  : 6
+            : r < 1.8
+              ? 64
+              : r < 2.9
+                ? 32
+                : r < 4.3
+                  ? 16
+                  : 8
+          const key = i + ',' + j
+          needed.add(key)
+          if (cache.get(key)?.n !== n) queue.push({ key, i, j, n, r })
+        }
+      for (const [key, tile] of cache) if (!needed.has(key)) release(key, tile)
+      queue.sort((x, y) => x.r - y.r)
+    }
+    const start = performance.now()
+    while (queue.length) {
+      const { key, i, j, n } = queue.shift()
+      const mesh = land(i, j, n)
+      if (cache.has(key)) release(key, cache.get(key))
+      cache.set(key, { mesh, n })
+      if (!cold && performance.now() - start >= 2) break
+    }
+  }
+  function release(key, tile) {
+    scene.remove(tile.mesh)
+    tile.mesh.traverse((o) => o.geometry.dispose())
+    cache.delete(key)
   }
   makeBridges(scene)
   return update

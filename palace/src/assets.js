@@ -11,7 +11,8 @@ import p6 from '../assets/Portrait_06.png'
 
 export { default as skin } from '../assets/Characters_Color.png'
 export { default as logo } from '../assets/logo.png'
-export const portraits = [p1, p2, p3, p4, p5, p6]
+import { elfCards } from './elves.js'
+export const portraits = [p1, p2, p3, p4, p5, p6, ...elfCards]
 
 async function loadData(url) {
   const response = await fetch(url)

@@ -74,9 +74,12 @@ export function launch(exit, club) {
     const rim = new T.DirectionalLight(0xfff4e4, 1.26)
     rim.position.set(0.3, 0.56, 0.42)
     scene.add(rim)
-    const ground = terrain(scene),
+    const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
+    let low = touch
+    const grid = touch ? 64 : 330
+    const ground = terrain(scene, touch),
       plane = fighter(),
-      water = new T.Mesh(new T.PlaneGeometry(36200, 36200, 330, 330))
+      water = new T.Mesh(new T.PlaneGeometry(36200, 36200, grid, grid))
     water.rotation.x = -PI / 2
     scene.add(water, plane)
     const fx = optics(renderer, scene, cam, water, false)
@@ -114,8 +117,6 @@ export function launch(exit, club) {
       board = document.createElement('canvas'),
       q = board.getContext('2d')
     root.prepend(renderer.domElement, board)
-    let touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0,
-      low = touch
     const abort = new AbortController(),
       listen = (obj, event, fn) => obj.addEventListener(event, fn, { signal: abort.signal })
     const top = el('aTop'),
@@ -143,6 +144,7 @@ export function launch(exit, club) {
       raf = 0,
       anim = 0,
       slow = 0,
+      fast = 0,
       dirty = true
     const enemy = plane.clone()
     for (let obj of enemy.children)
@@ -183,12 +185,12 @@ export function launch(exit, club) {
     function size() {
       w = root.clientWidth
       h = root.clientHeight
-      px = min(devicePixelRatio, 2)
+      px = min(devicePixelRatio, low ? 1.25 : 2)
       board.width = w * px
       board.height = h * px
       q.setTransform(px, 0, 0, px, 0, 0)
       cam.aspect = w / h
-      let r = min(ratio * min(1.5, devicePixelRatio), Math.sqrt((low ? 435000 : 1280000) / (w * h)))
+      let r = ratio * min(1.5, devicePixelRatio, Math.sqrt((low ? 350000 : 1280000) / (w * h)))
       renderH = Math.round(h * r)
       renderer.setSize(Math.round(w * r), renderH, false)
       fx.resize(Math.round(w * r), renderH, low)
@@ -272,7 +274,8 @@ export function launch(exit, club) {
       el('aSound').textContent = sound ? 'Звук вкл.' : 'Звук выкл.'
       el('briefA').hidden = !top.hidden
       el('controlsA').hidden = mode !== 'play' || !touch
-      if (level) level.gain.setTargetAtTime(mode === 'play' && sound ? 0.23 : 0, ac.currentTime, 0.08)
+      if (level)
+        level.gain.setTargetAtTime(mode === 'play' && sound ? 0.23 : 0, ac.currentTime, 0.08)
     }
     function home() {
       cam.up.set(0, 1, 0)
@@ -556,7 +559,8 @@ export function launch(exit, club) {
       }
     }
     function draw() {
-      let menu = ['hangar', 'missions', 'nick'].includes(mode) || (mode === 'help' && sim.time === 0),
+      let menu =
+          ['hangar', 'missions', 'nick'].includes(mode) || (mode === 'help' && sim.time === 0),
         vert = w / h < 1
       q.clearRect(0, 0, w, h)
       let f = sat((sim.speed - 128) / 196),
@@ -657,23 +661,32 @@ export function launch(exit, club) {
       fx.render(z, menu ? 0 : f, menu ? 0 : sim.bank, sim.flash)
       if (mode === 'play') {
         display(q, sim, cam, w, h, touch)
-        el('aFire').textContent = sim.cd ? sim.cd.toFixed(1) : sim.lock ? 'Цель!' : 'Пуск'
-        el('aFlares').textContent = sim.ecm ? 'Жди ' + Math.ceil(sim.ecm) + ' с' : 'Ловушки'
+        const fire = sim.cd ? sim.cd.toFixed(1) : sim.lock ? 'Цель!' : 'Пуск'
+        const flare = sim.ecm ? 'Жди ' + Math.ceil(sim.ecm) + ' с' : 'Ловушки'
+        if (el('aFire').textContent !== fire) el('aFire').textContent = fire
+        if (el('aFlares').textContent !== flare) el('aFlares').textContent = flare
       }
       formation.draw(mode, nick(), cam, w, h)
     }
+    const stats = document.createElement('span')
+    stats.className = 'airStats'
+    stats.hidden = true
+    root.append(stats)
+    let fpsStart = performance.now(),
+      frames = 0
     function loop(now) {
       if (disabled) return
       try {
         let dt = max(0, (now - last) * 0.001)
         last = now
         if (mode === 'play') {
-          if (dt > 0.049) slow++
-          else slow = max(0, slow - 1)
-          if (slow > 14 && ratio > 0.54) {
-            ratio *= 0.82
+          // Adjust the capped render target, keeping the control layer sharp.
+          slow = dt > 0.037 ? slow + 1 : max(0, slow - 1)
+          fast = dt < 0.023 ? fast + 1 : 0
+          if ((slow >= 9 && ratio > 0.56) || (fast >= 150 && ratio < 1)) {
+            ratio = slow >= 9 ? max(0.56, ratio * 0.82) : min(1, ratio + 0.08)
             size()
-            slow = 0
+            slow = fast = 0
           }
           let a = input(),
             remain = min(0.12, dt)
@@ -691,6 +704,14 @@ export function launch(exit, club) {
         if (dirty) {
           dirty = false
           draw()
+          frames++
+        }
+        if (now - fpsStart >= 1000) {
+          stats.hidden = !document.body.classList.contains('showAirFPS') || mode !== 'play'
+          if (!stats.hidden)
+            stats.textContent = Math.round((1000 * frames) / (now - fpsStart)) + ' FPS'
+          fpsStart = now
+          frames = 0
         }
         raf = requestAnimationFrame(loop)
       } catch (e) {

@@ -43,7 +43,8 @@ export class Club {
       chat: [],
       table: 0,
     }
-    if ([...this.users.values()].some((p) => p.name === name)) u.name = name.slice(0, 12) + ' · ' + id
+    if ([...this.users.values()].some((p) => p.name === name))
+      u.name = name.slice(0, 12) + ' · ' + id
     this.users.set(id, u)
     return id
   }
@@ -89,7 +90,8 @@ export class Club {
           break
         }
     for (let p of this.users.values())
-      for (let k of ['friends', 'requests', 'blocked']) p[k] = p[k].filter((id) => this.users.has(id))
+      for (let k of ['friends', 'requests', 'blocked'])
+        p[k] = p[k].filter((id) => this.users.has(id))
   }
   end(g, text) {
     if (g.end) return
@@ -129,7 +131,7 @@ export class Club {
       const { x, y, z, face, avatar } = req.pos
       if ([x, y, z, face].every(Number.isFinite) && Math.hypot(x, y) < 49 && z >= 0 && z < 20)
         Object.assign(p, { x, y, z, face })
-      if (Number.isInteger(avatar) && avatar >= 0 && avatar < 6) p.avatar = avatar
+      if (Number.isInteger(avatar) && avatar >= 0 && avatar < 12) p.avatar = avatar
     }
     const pair = () => requireIt(this.can(p, q), 'Нет связи с игроком')
     const ready = () => {
@@ -264,7 +266,10 @@ export class Club {
     }
     if (['move', 'resign', 'draw', 'noDraw'].includes(op)) {
       const g = this.games.find((g) => g.id === req.table)
-      requireIt(g && !g.end && p.table === g.id && [g.w, g.b].includes(id), 'Ты не участник этой партии')
+      requireIt(
+        g && !g.end && p.table === g.id && [g.w, g.b].includes(id),
+        'Ты не участник этой партии',
+      )
       const b = g.board,
         c = b.turn()
       if (op === 'resign') this.end(g, g.w === id ? 'Белые сдались' : 'Чёрные сдались')
