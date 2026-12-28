@@ -1,3 +1,4 @@
+import { schoolDirectory } from './school.js'
 import { googleReturn, selectGoogle, completeGoogle } from './google.js'
 import { createBrowserClient } from '@supabase/ssr'
 import { connection as offline } from './offline-link.js'
@@ -89,6 +90,8 @@ export function connection() {
   }
   function listen() {
     if (updates) return
+    api.school = schoolDirectory(db, session.user.id)
+    api.school.listen()
     updates = db.channel('hk:v1:updates', { config: { private: true } })
     updates
       .on('broadcast', { event: 'sync' }, ({ payload }) => {

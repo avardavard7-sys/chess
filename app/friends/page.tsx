@@ -43,7 +43,9 @@ function FriendsContent() {
   const { t } = useTranslation();
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<'friends' | 'requests' | 'search'>('friends');
+  const [tab, setTab] = useState<'friends' | 'requests' | 'search'>(
+    searchParams.get('tab') === 'search' ? 'search' : 'friends',
+  );
 
   const [friends, setFriends] = useState<FriendData[]>([]);
   const [requests, setRequests] = useState<{ id: string; user_id: string; user: { id: string; username: string; avatar_url: string; elo_rating: number } }[]>([]);

@@ -2053,3 +2053,35 @@ dialog.liteGame canvas {
     min-height: 44px;
   }
 }
+
+#panel .schoolLink {
+  display: block;
+  padding: 14px 16px;
+  margin: 10px 0;
+  color: #fff7de;
+  background: #104a3c;
+  border-radius: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+#panel .schoolInitial {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  color: #155541;
+  background: #d6eee0;
+  font: 700 24px system-ui;
+}
+#panel.clubUI button.member .present {
+  color: #007853;
+}
+#panel.clubUI button.member strong,
+#panel.clubUI button.member em {
+  display: block;
+}
+#panel.clubUI button.member b {
+  white-space: nowrap;
+}

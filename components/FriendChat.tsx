@@ -27,15 +27,17 @@ export default function FriendChat({ userId, friend, onClose, onInvite }: Friend
   const { t } = useTranslation();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
+  const [sendError, setSendError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [inviteSending, setInviteSending] = useState(false);
   const [inviteSentCode, setInviteSentCode] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   useEffect(() => {
+    let active = true;
     const load = async () => {
       const msgs = await getMessages(userId, friend.id);
+      if (!active) return;
       setMessages(msgs as Message[]);
       setLoading(false);
       await markMessagesRead(userId, friend.id);
@@ -44,15 +46,16 @@ export default function FriendChat({ userId, friend, onClose, onInvite }: Friend
     load();
 
     const channel = supabase.channel(`dm:${[userId, friend.id].sort().join(':')}`);
-    channelRef.current = channel;
 
     channel
-      .on('broadcast', { event: 'MSG' }, ({ payload }) => {
-        if (payload.sender_id === friend.id) {
-          setMessages((prev) => [...prev, payload as Message]);
-          markMessagesRead(userId, friend.id);
-          setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
-        }
+      .on('postgres_changes', {
+        event: 'INSERT', schema: 'public', table: 'messages', filter: 'receiver_id=eq.' + userId,
+      }, ({ new: row }) => {
+        const msg = row as Message;
+        if (msg.sender_id !== friend.id || msg.receiver_id !== userId) return;
+        setMessages(prev => prev.some(m => m.id === msg.id) ? prev : [...prev, msg]);
+        markMessagesRead(userId, friend.id);
+        setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
       })
       .on('broadcast', { event: 'GAME_INVITE' }, ({ payload }) => {
         if (payload.from === friend.id) {
@@ -70,7 +73,7 @@ export default function FriendChat({ userId, friend, onClose, onInvite }: Friend
       })
       .subscribe();
 
-    return () => { channel.unsubscribe(); };
+    return () => { active = false; void supabase.removeChannel(channel); };
   }, [userId, friend.id]);
 
   const handleSend = async () => {
@@ -88,8 +91,14 @@ export default function FriendChat({ userId, friend, onClose, onInvite }: Friend
     setMessages((prev) => [...prev, msg]);
     setInput('');
 
-    await sendMessage(userId, friend.id, text);
-    channelRef.current?.send({ type: 'broadcast', event: 'MSG', payload: msg });
+    const { error } = await sendMessage(userId, friend.id, text);
+    if (error) {
+      setMessages(prev => prev.filter(m => m.id !== msg.id));
+      setInput(current => current || text);
+      setSendError(true);
+      return;
+    }
+    setSendError(false);
     setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
   };
 
@@ -110,7 +119,6 @@ export default function FriendChat({ userId, friend, onClose, onInvite }: Friend
         read: false,
       };
       setMessages(prev => [...prev, inviteMsg]);
-      channelRef.current?.send({ type: 'broadcast', event: 'MSG', payload: inviteMsg });
       setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
 
       setInviteSentCode(data.invite_code);
@@ -125,10 +133,9 @@ export default function FriendChat({ userId, friend, onClose, onInvite }: Friend
 
   const renderMessage = (msg: Message) => {
     const isMe = msg.sender_id === userId;
-    const isInvite = msg.text.startsWith('[INVITE:');
+    const code = /^\[INVITE:([A-Z0-9]{6})\]$/.exec(msg.text)?.[1];
 
-    if (isInvite) {
-      const code = msg.text.replace('[INVITE:', '').replace(']', '');
+    if (code) {
       return (
         <motion.div key={msg.id} className="flex justify-center my-2" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
           <div className="px-4 py-3 rounded-xl text-center" style={{ background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)' }}>
@@ -158,7 +165,12 @@ export default function FriendChat({ userId, friend, onClose, onInvite }: Friend
             : { background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.85)', borderRadius: '14px 14px 14px 4px' }
           }
         >
-          <div>{msg.text}</div>
+          <div className="break-words">{msg.text}</div>
+          {typeof window !== 'undefined' && msg.text.split(/\s+/).includes(window.location.origin + '/palace') && (
+            <a href="/palace" target="_blank" rel="noopener noreferrer" className="underline font-semibold">
+              Войти во дворец ↗
+            </a>
+          )}
           <div className="text-xs opacity-40 mt-0.5 text-right">
             {new Date(msg.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
           </div>
@@ -213,6 +225,7 @@ export default function FriendChat({ userId, friend, onClose, onInvite }: Friend
         <div ref={endRef} />
       </div>
 
+      {sendError && <span role="alert" className="px-3 text-xs text-red-400">Не отправлено. Повтори попытку.</span>}
       <div className="flex gap-2 px-3 py-3 border-t border-white/10 flex-shrink-0">
         <input
           value={input}

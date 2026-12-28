@@ -95,9 +95,9 @@ export async function getMessages(userId: string, friendId: string, limit = 50) 
     .from('messages')
     .select('*')
     .or(`and(sender_id.eq.${userId},receiver_id.eq.${friendId}),and(sender_id.eq.${friendId},receiver_id.eq.${userId})`)
-    .order('created_at', { ascending: true })
+    .order('created_at', { ascending: false })
     .limit(limit);
-  return data || [];
+  return (data || []).reverse();
 }
 
 export async function sendMessage(senderId: string, receiverId: string, text: string) {

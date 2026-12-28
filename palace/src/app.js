@@ -1071,6 +1071,7 @@ function buy(i) {
     requestAnimationFrame(spin)
   }
   requestAnimationFrame(spin)
+  schoolPage('Магазин школы за коины', '/shop')
   add('p', 'Учебный баланс ' + purse + ' ◉. Монеты школы не списываются.')
   if (purse >= prices[i])
     action('Купить за ' + prices[i] + ' ◉', () => {
@@ -1101,6 +1102,7 @@ function collection() {
 }
 function showcase() {
   screen('Магазин', 'Демонстрационный каталог · ' + purse + ' ◉')
+  schoolPage('Магазин школы за коины', '/shop')
   catalog.slice(0, 4).forEach((n, i) => action(n + '   ·   ' + prices[i] + ' ◉', () => buy(i)))
   action('Моя коллекция', collection)
 }
@@ -1420,6 +1422,7 @@ function lounge() {
   row('♟', 'Вдвоём', 'Игра на одном экране', () => chess('Вдвоём'), '#f5c9a6')
   row('✓', 'Обучение', '21 курс · 4 раздела', courses)
   row('☻', 'Друзья', 'Найти игрока, написать или вызвать на партию', () => friends(), '#ecdaf8')
+  row('♜', 'Разделы школы', 'Профиль, магазин, турниры, рейтинг и анализ', schoolSections, '#ffdf9f')
   row('♛', 'Партии в зале', 'Открытые столы и архив', () => visit(tables), '#f9dfa3')
   row('▦', 'Доска', '11 вариантов оформления', () => palettes(lounge))
   action('Карта дворца', () => directory(level))
@@ -1742,6 +1745,7 @@ function trainers() {
 
 import { controls, gestures } from './club.js'
 import { connection } from './link.js'
+import { friendsInHall } from './school.js'
 const net = connection()
 if (net.avatar != null) choose(net.avatar)
 let state,
@@ -1770,7 +1774,7 @@ if (net.online || r.draw) {
   const joinGames = add('button', net.online ? 'Играть вместе' : 'Мини-игры', () => arc.choose(), hud)
   joinGames.id = 'together'
 }
-const socialButton = add('button', 'Люди', () => visit(() => people()), hud)
+const socialButton = add('button', net.online ? 'Друзья' : 'Люди', () => friends(), hud)
 socialButton.id = 'people'
 const signal = add('button', '', () => visit(inbox), hud)
 signal.id = 'signal'
@@ -1858,12 +1862,15 @@ function acceptState(view) {
     }
   }
   arc.sync(view)
-  socialButton.textContent = 'Люди · ' + state.users.filter((u) => u.online).length
+  socialButton.textContent = net.online
+    ? 'Друзья' + (totalUnread() ? ' ✉ ' + totalUnread() : '')
+    : 'Люди · ' + state.users.filter((u) => u.online).length
   const unread = state.events.filter((e) => e.id > seenEvents)
   const waiting =
     (state.arcadeInvites?.length || 0) +
     state.invites.filter((q) => q.to === state.me).length +
-    state.requests.length
+    state.requests.length +
+    requests().length
   const table = me().table
   signal.hidden = !(table || unread.length || waiting)
   signal.textContent = table
@@ -1960,13 +1967,183 @@ function personRow(p, sub, click) {
   add('b', '›', null, b)
   return b
 }
+const schoolItems = () => net.school?.items || []
+const requests = () => schoolItems().filter((c) => c.status === 'incoming')
+const totalUnread = () => schoolItems().reduce((n, c) => n + c.unread, 0)
+function schoolPage(title, path) {
+  const link = add('a', title + '  ↗')
+  link.href = path
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  link.className = 'schoolLink'
+  return link
+}
+function schoolSections() {
+  lobby('Разделы школы', 'Откроются в отдельной вкладке. Дворец останется открытым.')
+  for (const [title, path] of [
+    ['Мой профиль', '/profile'],
+    ['Друзья и поиск игроков', '/friends'],
+    ['Магазин школы', '/shop'],
+    ['Онлайн-шахматы', '/online'],
+    ['Турниры', '/tournaments'],
+    ['Заочные партии', '/daily'],
+    ['Рейтинг школы', '/leaderboard'],
+    ['Национальный рейтинг', '/national-rating'],
+    ['Анализ партий', '/analysis'],
+    ['Обучение', '/learn'],
+    ['Тренировка', '/train'],
+    ['Шахматы 960', '/chess960'],
+  ])
+    schoolPage(title, path)
+  action('‹  К играм', lounge)
+}
+async function editFriend(uid, op) {
+  try {
+    const changed = await net.school.change(uid, op)
+    if (panel.open) netView?.()
+    alertUser(
+      changed
+        ? { request: 'Заявка отправлена', accept: 'Теперь вы друзья', decline: 'Заявка отклонена' }[op]
+        : 'Список уже изменился. Проверь заявки.',
+    )
+  } catch {
+    alertUser('Не удалось обновить заявку. Проверь соединение и попробуй снова.')
+  }
+}
+function schoolActions(uid) {
+  const c = net.school.get(uid)
+  if (c?.status === 'friend') {
+    action('Написать' + (c.unread ? ' · ' + c.unread : ''), () => schoolChat(uid))
+    add('p', '✓ Друг из школы')
+  } else if (c?.status === 'incoming') {
+    const bar = nav()
+    add('button', 'Принять заявку', () => editFriend(uid, 'accept'), bar)
+    add('button', 'Отклонить', () => editFriend(uid, 'decline'), bar)
+  } else if (c?.status === 'outgoing') add('p', 'Заявка отправлена')
+  else if (net.school.loading) add('p', 'Проверяем список друзей…')
+  else if (net.school.error) action('Повторить загрузку друзей', () => net.school.refresh(true))
+  else action('Добавить в друзья', () => editFriend(uid, 'request'))
+}
+function schoolContact(uid) {
+  const c = net.school.get(uid)
+  if (!c) return people('Мои друзья')
+  const player = state.users.find((p) => p.uid === uid && p.online)
+  if (player) return person(player.id)
+  lobby(c.name, 'Сейчас вне дворца · Эло ' + (c.elo ?? '—'))
+  schoolActions(uid)
+  action('Скопировать ссылку во дворец', copyPalace)
+  add('p', 'Когда друг войдёт во дворец, здесь появятся приглашения в шахматы, гонки и воздушный бой.')
+  action('‹  Мои друзья', () => people('Мои друзья'))
+  watchChanges(
+    () => [net.school.version, state.users.some((p) => p.uid === uid && p.online)],
+    () => schoolContact(uid),
+  )
+}
+function schoolChat(uid) {
+  const friend = net.school.get(uid)
+  if (friend?.status !== 'friend') return people('Мои друзья')
+  lobby(friend.name, 'Личные сообщения школы · Последние 50 сообщений')
+  const box = add('div', 'Загрузка…')
+  box.className = 'bubblebox'
+  box.setAttribute('role', 'log')
+  const form = add('form')
+  const field = add('input', '', null, form)
+  field.placeholder = 'Напиши сообщение'
+  field.maxLength = 240
+  field.setAttribute('aria-label', field.placeholder)
+  const submit = add('button', 'Отправить', null, form)
+  const here = () => panel.open && box.isConnected && net.school.get(uid)?.status === 'friend'
+  let run = 0,
+    last
+  async function draw() {
+    if (!here() || document.hidden) return
+    const token = ++run
+    try {
+      const messages = await net.school.messages(uid)
+      if (token !== run || !here() || document.hidden) return
+      const key = JSON.stringify(messages.map((m) => m.id))
+      if (last !== key) {
+        const bottom = last === undefined || box.scrollHeight - box.scrollTop - box.clientHeight < 60
+        box.replaceChildren()
+        for (const msg of messages) {
+          const bubble = add('div', '', null, box)
+          bubble.className = msg.mine ? 'outgoing' : 'incoming'
+          const invite = /^\[INVITE:([A-Z0-9]{6})\]$/.exec(msg.text)
+          if (invite && !msg.mine) {
+            const link = add('a', 'Открыть приглашение в шахматы ↗', null, bubble)
+            link.href = '/invite/' + invite[1]
+            link.rel = 'noopener noreferrer'
+            link.target = '_blank'
+            link.style.color = 'inherit'
+          } else bubble.textContent = invite ? 'Приглашение в шахматы отправлено' : msg.text
+        }
+        if (!messages.length) add('p', 'Здесь появится ваша переписка из школы.', null, box)
+        if (bottom) box.scrollTop = box.scrollHeight
+        last = key
+      }
+      const ids = messages.filter((m) => !m.mine && !m.read).map((m) => m.id)
+      if (ids.length) await net.school.markRead(uid, ids)
+    } catch {
+      if (!here() || token !== run) return
+      if (last === undefined) box.textContent = 'Не удалось загрузить переписку.'
+      else alertUser('Не удалось обновить переписку')
+    }
+  }
+  form.onsubmit = async (e) => {
+    e.preventDefault()
+    const text = field.value
+    if (!text.trim() || submit.disabled || !here()) return
+    submit.disabled = true
+    try {
+      await net.school.write(uid, text)
+      if (field.value === text) field.value = ''
+      await draw()
+      if (here()) box.scrollTop = box.scrollHeight
+    } catch {
+      if (here()) alertUser('Сообщение не отправлено. Попробуй ещё раз.')
+    } finally {
+      submit.disabled = false
+      if (here()) field.focus()
+    }
+  }
+  action('Вставить ссылку во дворец', () => {
+    const draft = (field.value + ' ' + location.origin + '/palace').trim()
+    if (draft.length > 240) return alertUser('Сократи текст, чтобы добавить ссылку')
+    field.value = draft
+    field.focus()
+  })
+  action('Обновить переписку', draw)
+  action('‹  К другу', () => schoolContact(uid))
+  draw()
+  watchChanges(
+    () => [net.school.mail, net.school.version, document.hidden],
+    () => (here() ? draw() : people('Мои друзья')),
+  )
+}
+async function copyPalace() {
+  const url = location.origin + '/palace'
+  try {
+    await navigator.clipboard.writeText(url)
+    alertUser('Ссылка скопирована')
+  } catch {
+    prompt('Ссылка на дворец', url)
+  }
+}
+
 function people(tab = 'Здесь', search = '') {
+  const school = net.school
+  if (school) school.refresh()
+
   lobby('Люди во дворце', net.mode + '  ·  ' + state.users.filter((u) => u.online).length + ' в зале')
   const head = nav()
   add('button', 'Мой профиль', myself, head)
   add(
     'button',
-    'Заявки · ' + (state.requests.length + state.invites.filter((v) => v.to === state.me).length),
+    'Заявки · ' +
+      (requests().length +
+        state.requests.length +
+        (state.arcadeInvites?.length || 0) +
+        state.invites.filter((v) => v.to === state.me).length),
     inbox,
     head,
   )
@@ -1981,11 +2158,49 @@ function people(tab = 'Здесь', search = '') {
   input.type = 'search'
   input.placeholder = 'Поиск по нику'
   input.value = search
-  input.maxLength = 18
+  input.maxLength = 50
+  input.setAttribute('aria-label', 'Поиск по нику')
+  if (!net.online && !net.hosted && !net.child) {
+    add('p', 'Ты играешь без сети. Чтобы увидеть друзей школы, войди в общий зал.')
+    schoolPage('Войти в общий зал', '/palace')
+  }
   const list = add('div')
   list.className = 'clubList'
   function render() {
     list.replaceChildren()
+    if (school && tab === 'Мои друзья') {
+      const items = friendsInHall(school.items, state.users, input.value)
+      if (school.loading) add('p', 'Загрузка друзей школы…', null, list)
+      else if (school.error) {
+        add('p', 'Не удалось обновить список друзей.', null, list)
+        add('button', 'Повторить', () => school.refresh(true), list)
+      } else if (!items.length)
+        add(
+          'p',
+          input.value.trim()
+            ? 'Нет совпадений'
+            : 'Здесь появятся принятые друзья школы. Выбери игрока в зале или открой поиск по школе.',
+          null,
+          list,
+        )
+      for (const c of items) {
+        const player = c.player
+        const status = player
+          ? player.table
+            ? 'За столом'
+            : 'В зале · этаж ' + (Math.floor(player.z / 8) + 1)
+          : 'Вне дворца'
+        const b = add('button', '', () => schoolContact(c.uid), list)
+        b.className = 'row member'
+        if (player) add('img', '', null, b).src = portraits[player.avatar]
+        else add('span', Array.from(c.name)[0].toUpperCase(), null, b).className = 'schoolInitial'
+        const labels = add('div', '', null, b)
+        add('strong', c.name, null, labels)
+        add('em', status + ' · Эло ' + (c.elo ?? '—'), null, labels).className = player ? 'present' : ''
+        add('b', c.unread ? '✉ ' + c.unread : '›', null, b)
+      }
+      return
+    }
     const items = state.users.filter(
       (p) =>
         p.id !== state.me &&
@@ -2016,23 +2231,18 @@ function people(tab = 'Здесь', search = '') {
   input.oninput = render
   render()
   action('Смотреть партии', tables)
-  if (net.online)
-    action('Скопировать ссылку для друга', async () => {
-      try {
-        await navigator.clipboard.writeText(location.origin + location.pathname)
-        alertUser('Ссылка скопирована')
-      } catch {
-        prompt('Ссылка на дворец', location.origin + location.pathname)
-      }
-    })
-  else if (!net.child)
+  if (net.online) {
+    schoolPage('Найти друзей в школе', '/friends?tab=search')
+    action('Скопировать ссылку для друга', copyPalace)
+    action('Обновить друзей', () => school.refresh(true))
+  } else if (!net.child)
     action('Открыть вторую вкладку', () => {
       if (!net.second()) alertUser('Разреши открытие вкладки для игры')
     })
   add(
     'p',
     net.online
-      ? 'Отправь ссылку другу. Войдите с разных аккаунтов школы. Для вызова нажми на имя игрока. Переписка и друзья этого зала временные.'
+      ? '«Здесь» показывает игроков в зале. В «Моих друзьях» видны и те, кто ещё не зашёл. Для совместной игры войдите с разных аккаунтов школы.'
       : net.hosted
         ? 'Чтобы войти с другого устройства в этой сети, открой на нём ссылку из окна сервера.'
         : net.child
@@ -2053,16 +2263,30 @@ function people(tab = 'Здесь', search = '') {
         p.table,
         Math.floor(p.z / 8),
       ]),
+      school?.version,
       state.friends,
       state.requests,
       state.invites,
     ],
-    () => people(tab, input.value),
+    () => {
+      const focus = document.activeElement === input,
+        start = input.selectionStart,
+        end = input.selectionEnd,
+        scroll = panel.scrollTop
+      people(tab, input.value)
+      const next = content.querySelector('input[type=search]')
+      if (focus && next) {
+        next.focus({ preventScroll: true })
+        next.setSelectionRange(start, end)
+      }
+      panel.scrollTop = scroll
+    },
   )
 }
 function myself() {
   const u = me()
   lobby('Мой профиль', net.online ? net.mode : 'Гостевая сессия · ' + net.mode)
+  schoolPage('Профиль школы', '/profile')
   personRow(u, 'Уровень 1 · Эло ' + (u.elo ?? '—'), () => {
     panel.close()
     $('profile').click()
@@ -2133,11 +2357,20 @@ function person(id) {
   else if (p.table) add('p', 'Стол закрыт для зрителей')
   if (net.online && p.online && !p.table && !me().table)
     action('Позвать в бой или гонку', () => arc.choose(null, id))
-  action('Написать', () => chat(id))
-  if (state.requests.includes(id)) action('Принять заявку', () => send({ op: 'friend', to: id }))
-  else if (!state.friends.includes(id) && !p.asked)
-    action('Добавить в друзья', () => send({ op: 'friend', to: id }))
-  else add('p', p.asked ? 'Заявка отправлена' : '✓ Уже в друзьях')
+  if (net.school && p.uid) {
+    schoolActions(p.uid)
+    action(
+      net.school.get(p.uid)?.status === 'friend' ? 'Временный чат зала' : 'Написать в чате зала',
+      () => chat(id),
+    )
+    action('‹  Мои друзья', () => people('Мои друзья'))
+  } else {
+    action('Написать', () => chat(id))
+    if (state.requests.includes(id)) action('Принять заявку', () => send({ op: 'friend', to: id }))
+    else if (!state.friends.includes(id) && !p.asked)
+      action('Добавить в друзья', () => send({ op: 'friend', to: id }))
+    else add('p', p.asked ? 'Заявка отправлена' : '✓ Уже в друзьях')
+  }
   if (p.online) {
     let bar = nav()
     for (let text of gestures)
@@ -2152,10 +2385,12 @@ function person(id) {
       )
   }
   action('‹  Люди', () => people())
-  action('Заблокировать', () => {
+  action(net.online ? 'Заблокировать в зале' : 'Заблокировать', () => {
     lobby(
       'Заблокировать игрока?',
-      p.name + ' больше не сможет писать тебе и звать за стол. Текущая партия продолжится.',
+      p.name +
+        ' не сможет писать в чате зала и звать за стол. Текущая партия продолжится.' +
+        (net.online ? ' Дружба и личные сообщения школы сохранятся.' : ''),
     )
     action('Подтвердить', async () => {
       await send({ op: 'block', to: id })
@@ -2164,7 +2399,14 @@ function person(id) {
     action('Отмена', () => person(id))
   })
   watchChanges(
-    () => [who(id)?.table, who(id)?.asked, who(id)?.online, state.requests, state.friends],
+    () => [
+      net.school?.version,
+      who(id)?.table,
+      who(id)?.asked,
+      who(id)?.online,
+      state.requests,
+      state.friends,
+    ],
     () => person(id),
   )
 }
@@ -2228,7 +2470,19 @@ function invite(id, tc = '5+0', open = true) {
   action('Отмена', () => person(id))
 }
 function inbox() {
-  lobby('Заявки и вызовы', 'Все приглашения этой комнаты')
+  lobby(
+    'Заявки и вызовы',
+    net.school ? 'Друзья школы и приглашения во дворце' : 'Все приглашения этой комнаты',
+  )
+  for (const c of requests()) {
+    add('h3', c.name + ' хочет дружить')
+    const bar = nav()
+    add('button', 'Принять', () => editFriend(c.uid, 'accept'), bar)
+    add('button', 'Отклонить', () => editFriend(c.uid, 'decline'), bar)
+  }
+  for (const c of schoolItems().filter((c) => c.status === 'outgoing'))
+    add('p', 'Заявка отправлена · ' + c.name)
+  if (net.school?.error) action('Повторить загрузку заявок', () => net.school.refresh(true))
   for (const v of state.arcadeInvites || []) {
     add('h3', modes[v.mode] + ' · ' + nick(v.host))
     let bar = nav()
@@ -2260,11 +2514,18 @@ function inbox() {
     add('button', 'Принять', () => send({ op: 'friend', to: id }), bar)
     add('button', 'Отклонить', () => send({ op: 'reject', to: id }), bar)
   }
-  if (!state.arcadeInvites?.length && !state.invites.length && !state.requests.length)
+  if (
+    !net.school?.loading &&
+    !net.school?.error &&
+    !requests().length &&
+    !state.arcadeInvites?.length &&
+    !state.invites.length &&
+    !state.requests.length
+  )
     add('p', 'Новых заявок нет')
   action('Мои друзья', () => people('Мои друзья'))
   action('‹  Все игроки', () => people())
-  watchChanges(() => [state.requests, state.invites, state.arcadeInvites], inbox)
+  watchChanges(() => [net.school?.version, state.requests, state.invites, state.arcadeInvites], inbox)
 }
 function notifications() {
   lobby('События', 'Приглашения, сообщения и партии')
@@ -2399,7 +2660,12 @@ function live(id) {
   )
 }
 function friends() {
-  visit(() => people())
+  if (net.online && !state && !net.school) {
+    lobby('Друзья школы', 'Войди в аккаунт школы и нажми «Войти во дворец».')
+    action('К выбору персонажа', () => panel.close())
+    return
+  }
+  visit(() => people(net.online ? 'Мои друзья' : 'Здесь'))
 }
 const avatars = new Map()
 const guides = [
@@ -3459,7 +3725,8 @@ function home() {
   if (name === 'Задачи') return tasks()
   if (name === 'Тренер') return trainers()
   if (name === 'Обучение') return courses()
-  if (['Друзья', 'Онлайн', 'Дуэли'].includes(name)) return friends()
+  if (name === 'Друзья') return friends()
+  if (['Онлайн', 'Дуэли'].includes(name)) return visit(() => people('Здесь'))
   if (name === 'Профиль') return visit(myself)
   if (name === 'Партии') return visit(tables)
   if (name === 'Школа') return courses()
@@ -3469,6 +3736,7 @@ function home() {
         'Результаты комнаты',
         'Завершённые открытые партии за последний час. Рейтинг Эло школы не меняется.',
       )
+      schoolPage('Рейтинг школы', '/leaderboard')
       const points = new Map()
       for (let g of state.games.filter(
         (g) => g.end && g.public && g.end.indexOf('остановлена') === -1,
@@ -3486,6 +3754,7 @@ function home() {
       action('Смотреть партии', tables)
       action('К игрокам', () => people())
     })
+  if (name === 'Магазин') return showcase()
   const desc = {
     Магазин:
       'Каталог школы и оплата коинами доступны после подключения к аккаунту. Предметы на полках выставочные.',
@@ -3508,6 +3777,8 @@ function home() {
     Вдвоём: 'По очереди выбирайте фигуру и поле на одном устройстве.',
   }
   screen(name, desc[name] || 'Выбери занятие')
+  if (name === 'Турниры') schoolPage('Турниры школы', '/tournaments')
+  if (name === 'Анализ') schoolPage('Анализ партий школы', '/analysis')
   const opts = {
     Клуб: 'ctm',
     Магазин: 's',
