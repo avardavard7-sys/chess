@@ -3024,3 +3024,31 @@ dialog #palaceDock .audioButtons {
 .турнир .schoolLink {
   margin: 0;
 }
+.профилСводка {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.профилСводка > div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  background: white;
+  border: 1px solid #0f4a3421;
+  text-align: center;
+}
+.профилСводка b {
+  font-size: 18px;
+  color: #124a39;
+  overflow-wrap: anywhere;
+}
+.профилСводка span {
+  font-size: 12px;
+  color: #4b6258;
+}
+.профилСводка p {
+  grid-column: 1 / -1;
+  margin: 0;
+}

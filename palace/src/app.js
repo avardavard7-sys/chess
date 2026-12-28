@@ -16,6 +16,7 @@ import {
 import { создатУбранство, создатТропу, нарисоватДоску, создатДвер } from './убранство.js'
 import { НЕТ_ДОСТУПА, кнопкаПокупки, местаВитрины, ближнееМесто } from './лавка.js'
 import { когда } from './турниры.js'
+import { исходПартии, словаНаграды } from './награды.js'
 import { skin, logo, portraits, loadWorld } from './assets.js'
 import { compactHall, liteGame } from './compact.js'
 import { launchRace } from './race.js'
@@ -689,6 +690,7 @@ function populate(R) {
       const рама = new T.Mesh(new T.BoxGeometry(5.72, 0.12, 3.36), materials['Орех'])
       рама.position.set(0, 44.58, 3.4)
       hall.add(рама, табло)
+      R.табло = { холст: рисунок, карта, спрошено: -1e9 }
     }
   }
   if (R.mode === 'shop') R.витрина = создатВитрину(hall)
@@ -753,6 +755,33 @@ function animateRooms(now, dt) {
     }
     if (R.hall.visible && R.хозяин) оживитХозяина(R, pos, now, dt)
     if (R.hall.visible && R.витрина) обновитВитрину(R.витрина)
+    if (
+      R.hall.visible &&
+      R.табло &&
+      R.name === 'Профиль' &&
+      net.награды &&
+      now - R.табло.спрошено > 30000
+    ) {
+      R.табло.спрошено = now
+      net.награды
+        .профил()
+        .then((п) => {
+          if (!п) return
+          нарисоватДоску(
+            'Профиль',
+            [
+              п.имя || 'Профиль',
+              'Эло ' + п.эло + '   ·   задачи ' + п.задачи,
+              'Коины ' + п.коины,
+              'Побед ' + п.побед + '   ·   поражений ' + п.поражений,
+              'Ничьих ' + п.ничьих + '   ·   партий ' + п.партий,
+            ],
+            R.табло.холст,
+          )
+          R.табло.карта.needsUpdate = true
+        })
+        .catch(() => {})
+    }
     if (R.hall.visible && R.тропа) {
       const метка = версияПути + ':' + lastLesson[0]
       if (R.тропа.метка !== метка) {
@@ -2303,6 +2332,23 @@ function acceptState(view) {
   state = view
   syncedAt = performance.now()
   failNote = ''
+  if (old && net.награды)
+    for (const g of view.games) {
+      if (!g.end || (g.w !== view.me && g.b !== view.me)) continue
+      const прежняя = old.games.find((о) => о.id === g.id)
+      if (!прежняя || прежняя.end) continue
+      const итог = исходПартии(g.end, g.w === view.me)
+      if (итог)
+        наградит({
+          ключ: 'зал:' + g.id + ':' + (g.since || ''),
+          режим: g.public ? 'online' : 'friend',
+          итог,
+          позиция: g.fen || '',
+          цвет: g.w === view.me ? 'white' : 'black',
+          соперник:
+            view.users.find((и) => и.id === (g.w === view.me ? g.b : g.w))?.name || 'Соперник',
+        })
+    }
   if (!old) {
     const p = me()
     if (p.id !== 1 && (playing || net.online) && x === 0 && y === -11) {
@@ -2777,6 +2823,37 @@ function myself() {
     panel.close()
     $('profile').click()
   })
+  if (net.награды) {
+    const сводка = add('div')
+    сводка.className = 'профилСводка'
+    add('p', 'Загружаем профиль школы…', null, сводка)
+    net.награды
+      .профил()
+      .then((п) => {
+        if (!сводка.isConnected) return
+        сводка.replaceChildren()
+        if (!п) return add('p', 'Войди в аккаунт школы, чтобы видеть Эло и коины.', null, сводка)
+        for (const [подпис, значение] of [
+          ['Эло', п.эло],
+          ['Рейтинг задач', п.задачи],
+          ['Коины', п.коины + ' 🪙'],
+          ['Партий', п.партий],
+          ['Побед', п.побед],
+          ['Поражений', п.поражений],
+          ['Ничьих', п.ничьих],
+          ['Звание', п.звание],
+        ]) {
+          const ячейка = add('div', '', null, сводка)
+          add('b', String(значение), null, ячейка)
+          add('span', подпис, null, ячейка)
+        }
+        if (!п.магазин)
+          add('p', '🔒 Покупки в магазине открывает администратор школы.', null, сводка)
+      })
+      .catch(() => {
+        if (сводка.isConnected) сводка.textContent = 'Не удалось загрузить профиль школы.'
+      })
+  }
   let name = add('input')
   name.value = u.name
   name.readOnly = !!net.online
@@ -3515,7 +3592,9 @@ function calculate(g, n, done) {
 }
 function computer(i, coach, соперник) {
   const ai = LEVELS[i],
-    g = new Chess()
+    g = new Chess(),
+    ключПартии = 'пк:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+  let награждено = false
   let busy = false,
     selected = '',
     msg = '',
@@ -3561,6 +3640,25 @@ function computer(i, coach, соперник) {
   }
   function show() {
     let end = ended || g.isGameOver()
+    if (end && !награждено && !coach && g.history().length >= 2) {
+      награждено = true
+      наградит({
+        ключ: ключПартии,
+        режим: 'ai',
+        сложност: ai.key,
+        цель: ai.elo,
+        итог: ended ? 'loss' : g.isCheckmate() ? (g.turn() === 'w' ? 'loss' : 'win') : 'draw',
+        ходы: g.history({ verbose: true }).map((m) => ({
+          from: m.from,
+          to: m.to,
+          san: m.san,
+          ...(m.promotion ? { promotion: m.promotion } : {}),
+        })),
+        позиция: g.fen(),
+        цвет: 'white',
+        соперник: соперник?.name || 'Компьютер · ' + levelTitles[i],
+      })
+    }
     screen(
       соперник?.name || coach?.name || 'Игра с компьютером',
       соперник
@@ -3799,6 +3897,23 @@ function route() {
   courses()
 }
 const курсыСайта = COURSES.map((к) => ({ id: к.courseId, theme: к.theme }))
+function наградит(партия) {
+  if (!net.награды) return
+  net.награды.начислит(партия).then((итог) => {
+    const слова = словаНаграды(итог)
+    if (!слова) return
+    if (net.лавка) {
+      net.лавка.монеты = итог.всего
+      net.лавка.версия++
+    }
+    alertUser(слова)
+    ведущий.сказат(
+      слова,
+      партия.итог === 'loss' ? 'warning' : 'good',
+      партия.итог === 'win' ? 'радост' : 'да',
+    )
+  })
+}
 let сверка = null
 function сверитУспехи() {
   if (!net.успехи || сверка) return

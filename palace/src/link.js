@@ -1,6 +1,7 @@
 import { schoolDirectory } from './school.js'
 import { создатЛавку, рейтингШколы } from './лавка.js'
 import { создатУспехи } from './успехи.js'
+import { создатНаграды } from './награды.js'
 import { списокТурниров, вступит, покинут } from './турниры.js'
 import { googleReturn, selectGoogle, completeGoogle } from './google.js'
 import { createBrowserClient } from '@supabase/ssr'
@@ -84,6 +85,20 @@ export function connection() {
       })
       .then((список) => список.map((задача) => задача.id)),
   )
+  api.награды = создатНаграды(db, ктоЯ, {
+    взят() {
+      try {
+        return JSON.parse(localStorage.getItem('хкНаграды') || '[]')
+      } catch {
+        return []
+      }
+    },
+    положит(список) {
+      try {
+        localStorage.setItem('хкНаграды', JSON.stringify(список))
+      } catch {}
+    },
+  })
   api.турниры = {
     список: () => списокТурниров(db, ктоЯ()),
     вступит: (турнир) => вступит(db, ктоЯ(), турнир),

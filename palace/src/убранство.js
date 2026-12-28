@@ -707,10 +707,10 @@ const ТЕКСТЫ = {
   Задачи: ['Путь задач', 'Реши 12 из 20 — уровень открыт', '16 — две звезды', '20 — три звезды'],
 }
 
-export function нарисоватДоску(имя) {
-  const строки = ТЕКСТЫ[имя]
+export function нарисоватДоску(имя, свои, готовый) {
+  const строки = свои || ТЕКСТЫ[имя]
   if (!строки) return null
-  const холст = document.createElement('canvas')
+  const холст = готовый || document.createElement('canvas')
   холст.width = 768
   холст.height = 432
   const п = холст.getContext('2d')

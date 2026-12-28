@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build:palace": "node palace/build.mjs",
-    "test:palace": "node palace/src/check.mjs && node palace/src/test-rooms.mjs && node palace/src/test-google.mjs && node palace/src/test-school.mjs && node palace/src/test-live.mjs && node palace/src/тест-плавност.mjs && node palace/src/тест-жители.mjs && node palace/src/тест-зал.mjs && node palace/src/тест-путь.mjs && node palace/src/тест-хозяева.mjs && node palace/src/тест-убранство.mjs && node palace/src/тест-лавка.mjs && node palace/src/тест-успехи.mjs",
+    "test:palace": "node palace/src/check.mjs && node palace/src/test-rooms.mjs && node palace/src/test-google.mjs && node palace/src/test-school.mjs && node palace/src/test-live.mjs && node palace/src/тест-плавност.mjs && node palace/src/тест-жители.mjs && node palace/src/тест-зал.mjs && node palace/src/тест-путь.mjs && node palace/src/тест-хозяева.mjs && node palace/src/тест-убранство.mjs && node palace/src/тест-лавка.mjs && node palace/src/тест-успехи.mjs && node palace/src/тест-награды.mjs",
     "dev": "node palace/build.mjs --dev && next dev",
     "build": "node palace/build.mjs && next build",
     "start": "next start",
