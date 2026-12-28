@@ -1,6 +1,7 @@
 import { Round } from './round.js'
 import { Drive } from './road.js'
 import { Sortie } from './sortie.js'
+import { прозвища } from './жители.js'
 const { min, max, round, sin, cos } = Math
 export function compactHall() {
   document.body.classList.add('compact')
@@ -89,7 +90,7 @@ export function compactHall() {
     },
   }
 }
-export function liteGame(match, mode, nick = 'Я', onclose = () => {}) {
+export function liteGame(match, mode, nick = 'Я', onclose = () => {}, спутник = '') {
   const air = mode === 'air',
     race = mode === 'race',
     solo = !match
@@ -122,7 +123,7 @@ export function liteGame(match, mode, nick = 'Я', onclose = () => {}) {
       players: [1],
       slots: [1, -101, -102, -103, -104],
       left: [],
-      names: [nick, 'Бот 1', 'Бот 2', 'Бот 3', 'Бот 4'],
+      names: [nick, ...прозвища(Math.random, 4, [nick, спутник]).map((имя, и) => (и || !спутник ? имя : спутник))],
       start: Date.now() + 3000,
     }
     match = new Round(r, 1, { transmit: () => true }, Date.now, async (k, v) => {

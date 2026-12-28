@@ -48,7 +48,7 @@ export function arcade(
     r.slots = r.players.concat(
       r.private ? [] : Array.from({ length: 5 - r.players.length }, (_, j) => -101 - j),
     )
-    r.names = r.slots.map((i) => (i < 0 ? 'Бот ' + (-i - 100) : c.users.get(i)?.name || 'Игрок'))
+    r.names = r.slots.map((i) => (i < 0 ? 'Игрок ' + (-i - 100) : c.users.get(i)?.name || 'Игрок'))
     r.invited = []
     dirty = true
   }

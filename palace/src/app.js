@@ -1,4 +1,6 @@
 import { titles, loadElves } from './elves.js'
+import { создатЖителей, шагЖителей } from './жители.js'
+import { защититЭкран, слабоеУстройство, качество } from './экран.js'
 import { skin, logo, portraits, loadWorld } from './assets.js'
 import { compactHall, liteGame } from './compact.js'
 import { launchRace } from './race.js'
@@ -8,8 +10,8 @@ import { games as newGames, modes } from './games.js'
 function garage() {
   arc.choose('race')
 }
-function soloDrive(m = 'race') {
-  if (r.draw) return liteGame(null, m, me()?.name, unlock)
+function soloDrive(m = 'race', спутник = '') {
+  if (r.draw) return liteGame(null, m, me()?.name, unlock, спутник)
   launchRace(
     () => {
       sharedCar = null
@@ -31,8 +33,8 @@ function sortie() {
   if (net.online) arc.choose('air')
   else soloFlight()
 }
-async function soloFlight() {
-  if (r.draw) return liteGame(null, 'air', me()?.name, unlock)
+async function soloFlight(спутник = '') {
+  if (r.draw) return liteGame(null, 'air', me()?.name, unlock, спутник)
   if (!state) await connect()
   if (!me()) {
     alertUser('Не удалось получить ник. Попробуй ещё раз.')
@@ -111,7 +113,7 @@ enter.textContent = 'Загружаем персонажей…'
 const s = new T.Scene(),
   r = (() => {
     try {
-      return new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+      return new T.WebGLRenderer({ antialias: !слабоеУстройство, powerPreference: 'high-performance' })
     } catch {
       return compactHall()
     }
@@ -139,13 +141,16 @@ lens.onclick = () => {
 onresize = () => {
   idle = false
   small = innerWidth < 780 || innerHeight < 490
-  r.setPixelRatio(min(1.45, devicePixelRatio, Math.sqrt(1650000 / (innerWidth * innerHeight))))
+  r.setPixelRatio(
+    min(1.45, devicePixelRatio, Math.sqrt(1650000 / (innerWidth * innerHeight))) * качество.доля,
+  )
   r.setSize(innerWidth, innerHeight)
   c.aspect = innerWidth / innerHeight
   c.fov = c.aspect < 1 ? 74 : 56
   c.updateProjectionMatrix()
 }
 onresize()
+защититЭкран()
 const col = (hex) => new T.Color(hex),
   tex = async (src) => {
     let m = await new T.TextureLoader().loadAsync(src)
@@ -1057,7 +1062,7 @@ function targetAction() {
 const near = () => targetAction()?.R
 function nearby() {
   if (!state || stair !== -1 || jump > 0.1 || !playing) return
-  return state.users
+  return [...state.users, ...жители]
     .filter(
       (p) => p.id !== state.me && p.online && abs(p.z - z) < 1.5 && hypot(p.x - x, p.y - y) < 2.7,
     )
@@ -1462,7 +1467,7 @@ function lounge() {
   screen('Играть', 'Ход Конём   ·   Быстрый выбор')
   panel.classList.add('academy')
   banner('Твой шахматный клуб', 'Выбери игру или продолжи обучение')
-  row('♞', 'Игра с ИИ', '5 уровней сложности', levels, '#b8e5cb')
+  row('♞', 'Игра с компьютером', '5 уровней сложности', levels, '#b8e5cb')
   row('✈', 'Воздушный бой', '3 этаж · Миссии и свободный полёт', sortie, '#ffd081')
   row('⚑', 'Гонки', '3 этаж · Свободная езда и горный спринт', garage, '#dcf69f')
   row('✦', 'Решать задачи', 'Номера, уровни, темы и штурм', tasks, '#fae4a4')
@@ -1482,7 +1487,7 @@ function lounge() {
   action('Карта дворца', () => directory(level))
 }
 function levels() {
-  screen('Игра с ИИ', 'Выбери уровень')
+  screen('Игра с компьютером', 'Выбери уровень')
   LEVELS.forEach((l, i) =>
     row(
       l.emoji,
@@ -1840,7 +1845,7 @@ const arc = newGames(
   send,
   wall,
   unlock,
-  (k) => (k === 'air' ? soloFlight() : soloDrive(k)),
+  (k, спутник) => (k === 'air' ? soloFlight(спутник) : soloDrive(k, спутник)),
   nick,
   !!r.draw,
 )
@@ -1855,8 +1860,8 @@ if (net.online || r.draw) {
 }
 import { notices } from './notices.js'
 const post = notices({ net, send, arc, unlock })
-import { soundDesk } from './radio.js'
-const sounds = soundDesk(net, post.dock, () => state)
+import { звукПулт } from './голос.js'
+const sounds = звукПулт(net, post.dock, () => state)
 const socialButton = add('button', net.online ? 'Друзья' : 'Люди', () => friends(), hud)
 socialButton.id = 'people'
 const signal = add('button', '', () => visit(inbox), hud)
@@ -1949,7 +1954,7 @@ function acceptState(view) {
   sounds.update()
   socialButton.textContent = net.online
     ? 'Друзья' + (totalUnread() ? ' ✉ ' + totalUnread() : '')
-    : 'Люди · ' + state.users.filter((u) => u.online).length
+    : 'Люди · ' + (state.users.filter((u) => u.online).length + 5)
   const unread = state.events.filter((e) => e.id > seenEvents)
   const waiting =
     (state.arcadeInvites?.length || 0) +
@@ -2013,13 +2018,25 @@ function connect() {
     if (!ok) started = false
   })
 }
+net.pose = () =>
+  playing || sharedFlight || sharedCar
+    ? {
+        pos: playing
+          ? { x, y, z: z + jump, face, avatar: chosen }
+          : state && me()
+            ? { x: me().x, y: me().y, z: me().z, face: me().face, avatar: chosen }
+            : null,
+        air: sharedFlight,
+        car: sharedCar,
+      }
+    : null
 let lastSync = 0
 setInterval(() => {
   if (!state || queued) return
   const delta = performance.now() - lastSync
   if (
     delta <
-    (document.hidden ? 1250 : sharedFlight || sharedCar ? 75 : playing && moving ? 105 : 360)
+    (document.hidden ? 1250 : sharedFlight || sharedCar ? 75 : playing && moving ? 240 : 420)
   )
     return
   lastSync = performance.now()
@@ -2236,7 +2253,7 @@ function people(tab = 'Здесь', search = '') {
 
   lobby(
     'Люди во дворце',
-    net.mode + '  ·  ' + state.users.filter((u) => u.online).length + ' в зале',
+    net.mode + '  ·  ' + (state.users.filter((u) => u.online).length + жители.length) + ' в зале',
   )
   const head = nav()
   add('button', 'Мой профиль', myself, head)
@@ -2306,7 +2323,7 @@ function people(tab = 'Здесь', search = '') {
       }
       return
     }
-    const items = state.users.filter(
+    const items = [...state.users, ...(tab === 'Здесь' ? жители : [])].filter(
       (p) =>
         p.id !== state.me &&
         (tab === 'Здесь' ? p.online : state.friends.includes(p.id)) &&
@@ -2329,6 +2346,7 @@ function people(tab = 'Здесь', search = '') {
         (p.online ? (p.table ? 'За столом' : 'Этаж ' + (Math.floor(p.z / 8) + 1)) : 'Вышел') +
           ' · ' +
           (p.emote || p.status),
+        p.житель ? () => житель(p) : null,
       )
       list.append(b)
     }
@@ -2465,7 +2483,7 @@ function person(id) {
   if (net.school && p.uid) {
     schoolActions(p.uid)
     if (p.online && net.school.get(p.uid)?.status === 'friend')
-      action('Рация · только этому другу', () => {
+      action('Голос · только этому другу', () => {
         panel.close()
         sounds.friend(p.uid)
       })
@@ -2789,57 +2807,32 @@ function friends() {
   visit(() => people(net.online ? 'Мои друзья' : 'Здесь'))
 }
 const avatars = new Map()
-const guides = [
-  {
-    id: -1,
-    name: 'Мира',
-    avatar: 1,
-    x: -2.3,
-    y: -6.5,
-    z: 0,
-    face: 0,
-    status: 'Задача дня',
-    act: () => {
-      const n = Math.floor(Date.now() / 86400000)
-      exercise(n % 21, n % 400)
-    },
-  },
-  {
-    id: -2,
-    name: 'Алия',
-    avatar: 0,
-    x: 3.65,
-    y: -6,
-    z: 0,
-    face: -0.55,
-    status: 'Тренировка',
-    act: trainers,
-  },
-  {
-    id: -3,
-    name: 'Тимур',
-    avatar: 3,
-    x: 6.8,
-    y: 3.6,
-    z: 0,
-    face: -1,
-    status: 'Шахматный клуб',
-    act: lounge,
-  },
-  {
-    id: -4,
-    name: 'Павел',
-    avatar: 3,
-    x: -4.35,
-    y: 15,
-    z: 0,
-    face: 0.3,
-    status: 'Уроки и дебюты',
-    act: study,
-  },
-]
+const жители = создатЖителей(Math.random, trees, [], chars.length)
+let звалЖитель = 0
+function житель(ж) {
+  lobby('Карточка игрока', 'В зале · этаж 1')
+  const box = add('div')
+  box.className = 'personHero'
+  add('img', '', null, box).src = portraits[ж.avatar]
+  const txt = add('div', '', null, box)
+  add('strong', ж.name, null, txt)
+  add('div', ж.status, null, txt)
+  add('small', 'Ур. ' + ж.ступен + '  ·  Эло ' + ж.elo, null, txt)
+  if (ж.роль === 'шахматы') {
+    action('Сыграть партию', () => computer(ж.сила, null, ж))
+    add('p', 'Партия начнётся сразу. Ты играешь белыми.')
+  } else {
+    const игра = ж.роль === 'бой' ? 'air' : 'race'
+    action(ж.роль === 'бой' ? 'Полететь вместе' : 'Поехать вместе', () => {
+      panel.close()
+      arc.vmeste(игра, ж.name)
+    })
+    add('p', ж.роль === 'бой' ? 'Воздушный бой до пяти пилотов.' : 'Горное ралли · 12 км.')
+  }
+  action('‹  К игрокам', () => people('Здесь'))
+}
 function openPerson(p) {
-  visit(() => (p.id > 0 ? person(p.id) : p.act()))
+  visit(() => (p.id > 0 ? person(p.id) : житель(p)))
 }
 function actor(p, place = s) {
   let body = (chars[p.avatar] || chars[0]).clone()
@@ -2859,16 +2852,32 @@ function actor(p, place = s) {
 function updatePlayers(now, dt) {
   if (!playing || !state) return
   c.updateMatrixWorld()
-  const arr = [...guides, ...state.users.filter((p) => p.online && p.id !== state.me)]
+  шагЖителей(жители, dt, Math.random, trees, { x, y, z })
+  if (!звалЖитель && now - began > 22000 && !panel.open) {
+    звалЖитель = 1
+    const зовет = жители[Math.floor(Math.random() * жители.length)]
+    hint(зовет.name + (зовет.роль === 'шахматы' ? ' зовёт сыграть в шахматы' : зовет.роль === 'бой' ? ' зовёт в воздушный бой' : ' зовёт на гонки'))
+  }
+  const гости = state.users.filter((p) => p.online && p.id !== state.me)
+  for (const p of гости) {
+    const точка = p.uid && net.движение?.(p.uid, now)
+    p.плавно = точка || null
+  }
+  const arr = [...жители, ...гости]
   const mine = me()
   if (mine?.emote) arr.push(mine)
   const used = new Set(),
     rects = []
   const ref = local(x, y, level)
-  for (let p of arr) {
+  let показано = 0
+  const предел = качество.слабо ? 14 : 28
+  arr.sort((а, б) => hypot(x - а.x, y - а.y) - hypot(x - б.x, y - б.y))
+  for (let p0 of arr) {
+    const p = p0.плавно ? { ...p0, ...p0.плавно } : p0
     let dist = hypot(x - p.x, y - p.y),
       other = local(p.x, p.y, min(2, Math.floor(p.z / 8)))
     if (
+      показано >= предел ||
       abs(p.z - z) > 3 ||
       dist > 24 ||
       ((other.d > 25 || ref.d > 25) && other.R !== ref.R) ||
@@ -2886,18 +2895,22 @@ function updatePlayers(now, dt) {
       avatars.set(p.id, item)
     }
     used.add(p.id)
+    показано++
     const { body, shadow, title, sub, tag } = item,
       own = p.id === state.me
     const dest = new V(p.x, p.y, p.z + 0.034),
-      gap = body.position.distanceTo(dest)
-    body.position.lerp(dest, !item.placed || gap > 5 ? 1 : 1 - Math.exp(-13 * dt))
+      gap = body.position.distanceTo(dest),
+      точно = !!p0.плавно || p.id < 0
+    const новый = !item.placed
+    body.position.lerp(dest, новый || gap > 5 || точно ? 1 : 1 - Math.exp(-7 * dt))
     item.placed = true
-    body.rotation.z = p.id < 0 && dist < 5 ? Math.atan2(x - p.x, p.y - y) : p.face
+    const идет = точно ? (p.ход || 0) > 0.35 : gap > 0.08
+    const лицо = p.id < 0 && !идет && dist < 4 ? pi - Math.atan2(x - p.x, y - p.y) : p.face
+    body.rotation.z += angle(лицо - body.rotation.z) * (новый ? 1 : 1 - Math.exp(-11 * dt))
     body.visible = shadow.visible = !own
     shadow.position.set(body.position.x, body.position.y, Math.floor(p.z / 8) * 8 + 0.052)
     const emote = p.emote || '',
-      wave =
-        emote === 'Привет!' || emote === 'Радость' || (p.id < 0 && dist < 4 && sin(now * 0.001) > 0)
+      wave = emote === 'Привет!' || emote === 'Радость' || (p.id < 0 && !идет && dist < 3 && sin(now * 0.0016 + p.id) > 0.55)
     const limbsOf = own ? hero.children : body.children
     let index = 0
     for (let part of limbsOf)
@@ -2915,8 +2928,8 @@ function updatePlayers(now, dt) {
         part.rotation.x =
           arm && gesture && (side > 0 || emote === 'Радость')
             ? -gesture
-            : gap > 0.08 && p.id > 0
-              ? 0.49 * sin(now * 0.012) * side * (arm ? -1 : 1)
+            : идет
+              ? 0.49 * sin(now * 0.012 + p.id) * side * (arm ? -1 : 1)
               : 0
         index++
       }
@@ -2939,7 +2952,7 @@ function updatePlayers(now, dt) {
     rects.push([u, h])
     tag.style.left = u + 'px'
     tag.style.top = h + 'px'
-    let a = p.name + (p.id < 0 ? '  ·  гид' : '  ·  Ур. 1  ·  Эло ' + (p.elo ?? '—'))
+    let a = p.name + '  ·  Ур. ' + (p.ступен || 1) + '  ·  Эло ' + (p.elo ?? '—')
     let b = emote || (p.table ? '♟ За столом' : p.status || 'Открыть профиль')
     if (title.textContent !== a) title.textContent = a
     if (sub.textContent !== b) sub.textContent = b
@@ -2966,7 +2979,7 @@ r.domElement.addEventListener('pointerup', (e) => {
   )
   if (hits.length) {
     let id = hits[0][0],
-      p = who(id) || guides.find((a) => a.id === id)
+      p = who(id) || жители.find((a) => a.id === id)
     if (p) openPerson(p)
   }
 })
@@ -3122,7 +3135,7 @@ function calculate(g, n, done) {
     finish(null)
   }
 }
-function computer(i, coach) {
+function computer(i, coach, соперник) {
   const ai = LEVELS[i],
     g = new Chess()
   let busy = false,
@@ -3134,7 +3147,7 @@ function computer(i, coach) {
     g.move(m)
     help = null
     selected = ''
-    msg = 'Компьютер думает…'
+    msg = (соперник ? соперник.name : 'Компьютер') + ' думает…'
     if (g.isGameOver()) return show()
     busy = true
     show()
@@ -3144,8 +3157,8 @@ function computer(i, coach) {
       busy = false
       g.move(reply)
       msg =
-        (backup ? 'Резервный ход · ' : '') +
-        (coach ? coach.name + ' · ' : '') +
+        (backup && !соперник ? 'Резервный ход · ' : '') +
+        (соперник ? соперник.name + ' · ' : coach ? coach.name + ' · ' : '') +
         reply.san +
         '   ·   Ход белых'
       if (coach && coach.style === 'friendly' && !g.isGameOver())
@@ -3171,8 +3184,10 @@ function computer(i, coach) {
   function show() {
     let end = ended || g.isGameOver()
     screen(
-      coach?.name || 'Игра с ИИ',
-      levelTitles[i] + '  ·  ' + ai.elo + ' ELO  ·  Встроенный движок',
+      соперник?.name || coach?.name || 'Игра с компьютером',
+      соперник
+        ? 'Эло ' + соперник.elo + '  ·  Партия в зале'
+        : levelTitles[i] + '  ·  ' + ai.elo + ' ELO  ·  Встроенный движок',
     )
     let grid = board(g, selected, pick)
     if (help) arrow(grid, help)
@@ -3183,7 +3198,7 @@ function computer(i, coach) {
           ? 'Ты сдался'
           : g.isCheckmate()
             ? g.turn() === 'w'
-              ? 'Мат. Победа компьютера'
+              ? 'Мат. Победа ' + (соперник ? 'соперника' : 'компьютера')
               : 'Мат. Ты выиграл!'
             : 'Ничья'
         : msg || 'Ход белых',
@@ -3222,8 +3237,9 @@ function computer(i, coach) {
         action('Продолжить', show)
       })
     }
-    if (end) action('Сыграть снова', () => computer(i, coach))
-    action('‹  Выбор уровня', coach ? trainers : levels)
+    if (end) action('Сыграть снова', () => computer(i, coach, соперник))
+    if (соперник) action('‹  К игроку', () => житель(соперник))
+    else action('‹  Выбор уровня', coach ? trainers : levels)
   }
   show()
 }
@@ -4033,6 +4049,7 @@ function frame(now) {
     slowFrames = dt > 0.073 ? slowFrames + 1 : 0
     if (slowFrames >= 9) reflection(false)
   }
+  if (playing && !r.draw && качество.учет(dt)) onresize()
   animateRooms(now, dt)
   if (playing) {
     while (dt > 0.00001) {
@@ -4100,7 +4117,8 @@ function frame(now) {
     o.position.z = spots[i][0] * 8 + 1 + 0.15 * sin(now * 0.003 + i)
   }
   if (r.draw) {
-    r.draw(x, y, level, rooms, state?.users || [], coins, spots, trees, state?.me)
+    шагЖителей(жители, min(0.1, dt || 0.016), Math.random, trees, { x, y, z })
+    r.draw(x, y, level, rooms, [...(state?.users || []), ...жители], coins, spots, trees, state?.me)
     requestAnimationFrame(frame)
     return
   }

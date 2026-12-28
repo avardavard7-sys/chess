@@ -1,7 +1,36 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+input,
+textarea,
+select,
+[contenteditable='true'] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+img,
+svg,
+canvas {
+  -webkit-user-drag: none;
+}
+body.оболочка {
+  background: #0b1f1d;
+}
+#рамка {
+  position: fixed;
+  left: 0;
+  top: 0;
+  border: 0;
+  transform-origin: 0 0;
 }
 body {
   margin: 0;
@@ -2417,4 +2446,42 @@ dialog #palaceDock .audioButtons {
 @media (max-height: 530px) and (min-width: 521px) {
   #hud #together { left: calc(3vw + 87px); font-size: 12px; padding: 11px; }
   #hud #signal { left: 55%; }
+}
+
+#palaceDock .audioButtons .voiceToggle {
+  max-width: 168px;
+  white-space: nowrap;
+  border-color: #8fe0b4;
+}
+#palaceDock .audioButtons .voiceToggle.off {
+  border-color: #efce8c;
+  opacity: 0.82;
+}
+#palaceDock .voiceOptions {
+  max-height: min(430px, calc(100% - 70px));
+  overflow-y: auto;
+}
+#palaceDock .voiceOptions .voiceList {
+  position: static;
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+}
+#palaceDock .voiceOptions .voiceList button {
+  width: 100%;
+  max-width: none;
+  justify-self: stretch;
+  text-align: left;
+  border: 1px solid #ffffff22;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#palaceDock .voiceOptions .voiceList button.chosen {
+  border-color: #8fe0b4;
+  background: #14574a;
+}
+#palaceDock .voiceOptions .voiceList button.speaking {
+  box-shadow: inset 4px 0 0 #ffcf6b;
 }

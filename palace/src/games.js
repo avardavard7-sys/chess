@@ -2,6 +2,7 @@ import { liteGame } from './compact.js'
 import { Round } from './round.js'
 import { launchRace } from './race.js'
 import { launch } from './flight.js'
+import { именаМест } from './жители.js'
 export const modes = { air: 'Воздушный бой', race: 'Горное ралли', drive: 'Свободная езда' }
 export function games(net, send, wall, unlock, solo, nick, compact) {
   const dlg = document.createElement('dialog')
@@ -47,7 +48,7 @@ export function games(net, send, wall, unlock, solo, nick, compact) {
     }
     recipient = id
     if (!m) {
-      if (!net.online) head('Мини-игры', 'Тренировка с ботами · без сети')
+      if (!net.online) head('Мини-игры', 'Тренировка с соперниками · без сети')
       else
         head(
           id ? 'Позвать · ' + nick(id) : 'Играть вместе',
@@ -76,10 +77,10 @@ export function games(net, send, wall, unlock, solo, nick, compact) {
       },
       id ? 'primary' : '',
     )
-    text('p', 'В открытой игре через 15 секунд добавятся боты. В закрытой играют только приглашённые.')
+    text('p', 'В открытой игре через 15 секунд места займут соперники. В закрытой играют только приглашённые.')
     if (!id)
       btn(
-        compact ? 'Тренировка с ботами' : m === 'air' ? 'Миссии и свободный полёт' : 'Обычный гараж',
+        compact ? 'Тренировка с соперниками' : m === 'air' ? 'Миссии и свободный полёт' : 'Обычный гараж',
         () => {
           dlg.close()
           solo(m)
@@ -193,12 +194,18 @@ export function games(net, send, wall, unlock, solo, nick, compact) {
     const t = Math.max(0, Math.ceil((r.until - wall()) / 1000))
     el.textContent = r.private
       ? 'На сбор друзей осталось ' + t + ' с'
-      : 'Подбор · ' + t + ' с. Затем добавятся боты и начнётся отсчёт.'
+      : 'Подбор · ' + t + ' с. Затем места займут соперники и начнётся отсчёт.'
   }, 250)
   function sync(s) {
     const before = view?.arena
     view = s
     const r = s.arena
+    if (r?.names && r.slots?.some((место) => место < 0)) {
+      r.names = именаМест(r)
+      const первый = r.slots.findIndex((место) => место < 0)
+      if (спутник && первый === 1 && !r.names.includes(спутник)) r.names[первый] = спутник
+    }
+    if (!r && before) спутник = ''
     if (round && (r?.phase !== 'run' || r.round !== round.r.round)) {
       const old = round
       round = null
@@ -234,8 +241,18 @@ export function games(net, send, wall, unlock, solo, nick, compact) {
     }
   }
   net.receiveRound = (id, payload) => round?.receive(id, payload)
+  let спутник = ''
+  async function vmeste(m, имя) {
+    спутник = имя
+    if (!net.online) return solo(m, имя)
+    if (view?.arena) return paint()
+    mode = m
+    head(modes[m], 'Ищем места для игры…')
+    if (!(await act('open', { mode: m }))) btn('Закрыть', () => dlg.close())
+  }
   return {
     choose,
+    vmeste,
     sync,
     act,
     active: () => !!round || dlg.open,

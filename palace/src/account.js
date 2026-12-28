@@ -90,7 +90,9 @@ export function account(net, enter, menuName, connect, me, start, failure, avata
     try {
       await join()
     } catch (e) {
-      text.textContent = e.message
+      text.textContent = /Зал заполнен/.test(e.message)
+        ? 'Общий зал сейчас заполнен. Нажми «Играть без сети»: там свой зал, соперники и все игры.'
+        : e.message
     } finally {
       busy(false)
     }

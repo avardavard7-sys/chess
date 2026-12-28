@@ -21,7 +21,8 @@ export async function selectGoogle(auth, avatar) {
       },
     })
     if (error || !data?.url) throw Error()
-    location.assign(data.url)
+    const окно = globalThis.top && globalThis.top !== globalThis.self ? globalThis.top : globalThis
+    окно.location.assign(data.url)
   } catch {
     sessionStorage.removeItem(pendingKey)
     throw Error('Google не открылся. Попробуй снова или войди по почте.')

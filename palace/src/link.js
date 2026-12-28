@@ -3,6 +3,7 @@ import { googleReturn, selectGoogle, completeGoogle } from './google.js'
 import { createBrowserClient } from '@supabase/ssr'
 import { connection as offline } from './offline-link.js'
 import { URL_SCHOOL, PUBLIC_KEY } from './config.js'
+import { Сглаживание, шагОтправки, ближние } from './плавност.js'
 const finite = (v, m) => Number.isFinite(v) && Math.abs(v) <= m
 export function packet(d) {
   if (
@@ -18,6 +19,7 @@ export function packet(d) {
   )
     return null
   const { x, y, z, face, avatar, air: a, car: m } = d
+  const метка = finite(d.t, 1e13) ? d.t : null
   let air = null,
     car = null
   if (
@@ -50,7 +52,17 @@ export function packet(d) {
     finite(m.v, 140)
   )
     car = { d: m.d, u: m.u, yaw: m.yaw, lift: m.lift, v: m.v, r: !!m.r }
-  return { x, y, z, face, avatar: d.elf === true ? avatar + 6 : avatar, air, car }
+  return {
+    x,
+    y,
+    z,
+    face,
+    avatar: d.elf === true ? avatar + 6 : avatar,
+    air,
+    car,
+    метка,
+    стоит: d.s === 1,
+  }
 }
 export function connection() {
   if (location.protocol === 'file:' || new URLSearchParams(location.search).has('solo'))
@@ -59,7 +71,14 @@ export function connection() {
   const db = createBrowserClient(URL_SCHOOL, PUBLIC_KEY, { auth: { flowType: 'pkce' } })
   const api = {}
   const pos = new Map(),
-    subs = new Map()
+    subs = new Map(),
+    гладкие = new Сглаживание(),
+    слабое =
+      (navigator.maxTouchPoints > 0 && (navigator.deviceMemory || 8) <= 4) ||
+      (navigator.hardwareConcurrency || 8) <= 4
+  let важныеКаналы = new Set(),
+    срокЧтения = 0,
+    прошлаяПоза = ''
   let session,
     view,
     lastRead = 0,
@@ -87,7 +106,10 @@ export function connection() {
       })
       .on('broadcast', { event: 'pos' }, ({ payload }) => {
         const data = packet(payload)
-        if (data && subs.get(uid) === ch) pos.set(uid, { data, at: performance.now() })
+        if (!data || subs.get(uid) !== ch) return
+        const сейчас = performance.now()
+        pos.set(uid, { data, at: сейчас })
+        гладкие.принят(uid, data, сейчас, data.метка)
       })
       .subscribe((status) => {
         if (uid === session?.user.id && ch === outgoing()) {
@@ -103,7 +125,11 @@ export function connection() {
     updates = db.channel('hk:v1:updates', { config: { private: true } })
     updates
       .on('broadcast', { event: 'sync' }, ({ payload }) => {
-        if (Number.isSafeInteger(payload?.rev)) desired = Math.max(desired, payload.rev)
+        if (!Number.isSafeInteger(payload?.rev) || payload.rev <= desired) return
+        desired = payload.rev
+        const занят = view?.arena || view?.games.some((g) => !g.end && (g.w === view.me || g.b === view.me))
+        const вЗале = view?.users.filter((p) => p.online).length || 1
+        срокЧтения = performance.now() + (занят ? 0 : Math.random() * Math.min(1400, вЗале * 28))
       })
       .subscribe((status) => {
         subscribed = status === 'SUBSCRIBED'
@@ -125,17 +151,27 @@ export function connection() {
     })
   }
   function channels() {
-    const visible = new Set(
-      view.users
-        .filter(
-          (p) => p.online && (view.arena?.phase !== 'run' || view.arena.players.includes(p.id)),
-        )
-        .map((p) => p.uid),
+    const бой = view.arena?.phase === 'run'
+    const люди = view.users.filter(
+      (p) => p.online && p.uid && (!бой || view.arena.players.includes(p.id)),
     )
+    const я = view.users.find((p) => p.id === view.me)
+    const свой = session.user.id
+    const прочие = люди.filter((p) => p.uid !== свой)
+    const предел = бой ? прочие.length : слабое ? 12 : 20
+    const важные = new Set(важныеКаналы)
+    for (const c of api.school?.items || []) if (c.status === 'friend') важные.add(c.uid)
+    const visible = new Set(
+      прочие.length <= предел || !я
+        ? прочие.map((p) => p.uid)
+        : ближние(я, прочие, предел, важные, new Set(subs.keys())),
+    )
+    visible.add(свой)
     for (const [id, ch] of subs)
       if (!visible.has(id)) {
         subs.delete(id)
         pos.delete(id)
+        гладкие.убрат(id)
         db.removeChannel(ch).catch(() => {})
       }
     for (const id of visible) if (!subs.has(id)) watch(id)
@@ -160,7 +196,7 @@ export function connection() {
     listen()
   }
   function publish(req, now) {
-    if (view?.arena?.phase === 'run' || !sendChannel || !req.pos || document.hidden) return
+    if (!req || view?.arena?.phase === 'run' || !sendChannel || !req.pos || document.hidden) return
     // Keep six base slots on the deployed edge and send the outfit with live position.
     const data = {
       ...req.pos,
@@ -170,20 +206,28 @@ export function connection() {
       car: req.car || null,
     }
     const msg = JSON.stringify(data),
-      elapsed = now - lastSent
+      стоял = msg === прошлаяПоза,
+      elapsed = now - lastSent,
+      вЗале = view?.users.filter((p) => p.online).length || 1
+    прошлаяПоза = msg
     if (
-      elapsed < Math.max(data.air || data.car ? 125 : 165, subs.size * 13) ||
+      elapsed < шагОтправки(вЗале, !!(data.air || data.car)) ||
       (msg === lastPacket && elapsed < 1800)
     )
       return
     lastPacket = msg
     lastSent = now
+    data.t = Math.round(now)
+    if (стоял) data.s = 1
     sendChannel.send({ type: 'broadcast', event: 'pos', payload: data }).catch(() => {})
   }
+  setInterval(() => {
+    if (session && view && api.pose) publish(api.pose(), performance.now())
+  }, 45)
   async function call(req) {
     if (!session) throw Error('Войди в аккаунт школы')
     let n = performance.now()
-    publish(req, n)
+    if (!api.pose) publish(req, n)
     const g = view?.games.find((g) => !g.end && (g.w === view.me || g.b === view.me))
     const nearFlag =
       g &&
@@ -211,7 +255,8 @@ export function connection() {
     if (
       req.op ||
       !view ||
-      (n >= backoff && (n - lastRead >= interval || (desired > rev && n - lastRead > 180)))
+      (n >= backoff &&
+        (n - lastRead >= interval || (desired > rev && n - lastRead > 180 && n >= срокЧтения)))
     ) {
       const { car, air, ...payload } = req
       if (req.pos) payload.pos = { ...req.pos, avatar: req.pos.avatar % 6 }
@@ -268,6 +313,12 @@ export function connection() {
     },
     hosted: true,
     online: true,
+    движение: (uid, сейчас) => гладкие.взят(uid, сейчас),
+    закрепит: (набор) => {
+      важныеКаналы = набор
+    },
+    наСвязи: (uid) => subs.get(uid)?.state === 'joined' && !!sendChannel,
+    мойКлюч: () => session?.user.id,
     child: false,
     mode: 'Ход Конём · онлайн',
     login,
