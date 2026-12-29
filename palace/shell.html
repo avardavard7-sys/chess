@@ -83,10 +83,10 @@ SOFTWARE.
         высота = Math.max(высота, зонд.offsetHeight)
         if (Math.abs(ширина - screen.width) < 1) высота = Math.max(высота, screen.height)
       }
-      const лево = край('paddingLeft'),
-        верх = край('paddingTop'),
-        ш = ширина - лево - край('paddingRight'),
-        в = высота - верх - край('paddingBottom'),
+      const лево = Math.round(край('paddingLeft')),
+        верх = Math.round(край('paddingTop')),
+        ш = Math.round(ширина - лево - край('paddingRight')),
+        в = Math.round(высота - верх - край('paddingBottom')),
         стоя = в > ш && !печатает
       рамка.style.left = лево + 'px'
       рамка.style.top = верх + 'px'

@@ -11,8 +11,9 @@ function requireIt(ok, msg = 'Действие недоступно') {
   if (!ok) throw Error(msg)
 }
 export class Club {
-  constructor(now = () => Date.now()) {
+  constructor(now = () => Date.now(), capacity = 48) {
     this.now = now
+    this.capacity = Math.max(48, Math.min(100, Math.floor(Number(capacity) || 48)))
     this.users = new Map()
     this.games = []
     this.seq = 1
@@ -20,7 +21,7 @@ export class Club {
   }
   join(info = {}) {
     this.tick()
-    requireIt(this.users.size < 48, 'Зал заполнен')
+    requireIt(this.users.size < this.capacity, 'Зал заполнен')
     const id = this.seq++,
       name = trim(info.name, 18) || 'Игрок ' + id
     let u = {
@@ -84,7 +85,7 @@ export class Club {
       .filter((g) => !g.end)
       .concat(this.games.filter((g) => g.end && n - g.finished < 3600000).slice(-40))
     for (let p of this.users.values()) if (n - p.seen > 3600000 && !p.table) this.users.delete(p.id)
-    if (this.users.size >= 48)
+    if (this.users.size >= this.capacity)
       for (let p of this.users.values())
         if (!p.table && n - p.seen > 100000) {
           this.users.delete(p.id)

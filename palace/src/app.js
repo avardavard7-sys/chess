@@ -1,3 +1,4 @@
+import { оптимизироватьПакеты, периодКадра, пакетыИгроков } from './производительность.js'
 import { крайАтриума, галереи } from './галерея.js'
 import {
   глубина, переход, конец, ширина, план, границы, расставить, экспонаты,
@@ -139,7 +140,7 @@ const s = new T.Scene(),
     try {
       return new T.WebGLRenderer({
         antialias: !слабоеУстройство,
-        powerPreference: 'high-performance',
+        powerPreference: 'default',
       })
     } catch {
       return compactHall()
@@ -1234,6 +1235,10 @@ quality.onclick = () => {
   reflection(!reflections)
 }
 const galleryParts = s.children.filter((o) => o.isInstancedMesh || o === rotor)
+const отсечь = оптимизироватьПакеты(galleryParts)
+const мобильный = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0
+const период = периодКадра(мобильный)
+let следующийКадр = 0
 const panel = $('panel'),
   use = $('use'),
   content = $('content')
@@ -1639,6 +1644,7 @@ r.domElement.addEventListener('pointerup', (e) => {
   )
     return
   let ray = new T.Raycaster()
+  ray.layers.enable(2)
   ray.setFromCamera(
     new T.Vector2((2 * e.clientX) / innerWidth - 1, 1 - (2 * e.clientY) / innerHeight),
     c,
@@ -3326,6 +3332,7 @@ function friends() {
   visit(() => people(net.online ? 'Мои друзья' : 'Здесь'))
 }
 const avatars = new Map()
+const общийОблик = пакетыИгроков(s)
 const жители = создатЖителей(Math.random, trees, именаХозяев(), chars.length)
 let звалЖитель = 0
 function житель(ж) {
@@ -3366,7 +3373,7 @@ function actor(p, place = s) {
   tag.hidden = true
   const title = add('span', '', null, tag),
     sub = add('span', '', null, tag)
-  return { tag, body, shadow, title, sub, avatar: p.avatar, placed: false }
+  return { tag, body, shadow, title, sub, avatar: p.avatar, placed: false, части: общийОблик.добавить(body) }
 }
 function updatePlayers(now, dt) {
   if (!playing || !state) return
@@ -3414,6 +3421,7 @@ function updatePlayers(now, dt) {
     if (item && item.avatar !== p.avatar) {
       item.tag.remove()
       s.remove(item.body, item.shadow)
+      item.shadow.material.dispose()
       item = null
     }
     if (!item) {
@@ -3480,15 +3488,22 @@ function updatePlayers(now, dt) {
       u > innerWidth - 58 ||
       dist > 13 ||
       rects.some(([a, b]) => abs(u - a) < 132 && abs(h - b) < 54)
-    tag.hidden = hide
+    if (tag.hidden !== hide) tag.hidden = hide
     if (hide) continue
     rects.push([u, h])
-    tag.style.left = u + 'px'
-    tag.style.top = h + 'px'
     let a = p.name + '  ·  Ур. ' + (p.ступен || 1) + '  ·  Эло ' + (p.elo ?? '—')
     let b = emote || (p.table ? '♟ За столом' : p.status || 'Открыть профиль')
+    const changed = title.textContent !== a || sub.textContent !== b
     if (title.textContent !== a) title.textContent = a
     if (sub.textContent !== b) sub.textContent = b
+    if (changed || item.tagViewport !== innerWidth || !item.tagWidth) {
+      item.tagWidth = tag.offsetWidth
+      item.tagHeight = tag.offsetHeight
+      item.tagViewport = innerWidth
+    }
+    const left = Math.round(u - item.tagWidth / 2) + 'px', top = Math.round(h - item.tagHeight) + 'px'
+    if (tag.style.left !== left) tag.style.left = left
+    if (tag.style.top !== top) tag.style.top = top
   }
   for (let [id, item] of avatars)
     if (!used.has(id)) {
@@ -3497,12 +3512,14 @@ function updatePlayers(now, dt) {
       item.tag.remove()
       avatars.delete(id)
     }
+  общийОблик.кадр(avatars.values())
   for (let R of rooms) if (R.hall.visible && R.stage) updateStage(R)
 }
 r.domElement.addEventListener('pointerup', (e) => {
   if (panel.open || !tap || !playing || hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) > 9)
     return
   let ray = new T.Raycaster()
+  ray.layers.enable(2)
   ray.setFromCamera(
     new T.Vector2((2 * e.clientX) / innerWidth - 1, 1 - (2 * e.clientY) / innerHeight),
     c,
@@ -4918,9 +4935,6 @@ $('map').onclick = () => {
 $('short').onclick = $('quick').onclick
 let подъем = 0
 function frame(now) {
-  let dt = min(0.135, (now - last) / 1000)
-  const кадрДт = dt
-  last = now
   if (
     arc.active() ||
     panel.open ||
@@ -4929,13 +4943,21 @@ function frame(now) {
     $('flight') ||
     $('racing') ||
     забегИдет
-  )
+  ) {
+    last = now
+    следующийКадр = 0
     return requestAnimationFrame(frame)
+  }
+  if (now + 0.8 < следующийКадр) return requestAnimationFrame(frame)
+  следующийКадр = следующийКадр ? Math.max(следующийКадр + период, now - период + 1) : now + период
+  let dt = min(0.135, max(0, (now - last) / 1000))
+  const кадрДт = dt
+  last = now
   if (!manualQuality && reflections && playing) {
     slowFrames = dt > 0.073 ? slowFrames + 1 : 0
     if (slowFrames >= 9) reflection(false)
   }
-  if (playing && !r.draw && качество.учет(dt)) onresize()
+  if (playing && !r.draw && качество.учет(dt, период)) onresize()
   animateRooms(now, dt)
   if (playing) {
     while (dt > 0.00001) {
@@ -4951,7 +4973,8 @@ function frame(now) {
     proximity()
     hero.position.set(x, y, z + jump + 0.022 + подъем)
     hero.rotation.z = face
-    $('floor').textContent = stair < 0 ? level + 1 + ' этаж' : stair + 1 + ' ↔ ' + (stair + 2)
+    const этаж = stair < 0 ? level + 1 + ' этаж' : stair + 1 + ' ↔ ' + (stair + 2)
+    if ($('floor').textContent !== этаж) $('floor').textContent = этаж
     sh.uniforms.player.value.set(x, y)
     const inside = min(1, max(0, (hypot(x, y) - 24) / 2.5)),
       tilt = min(1.03, pitch + (wide ? 0.26 : 0) + (auto ? inside * (wide ? 0.14 : 0.29) : 0))
@@ -5007,6 +5030,7 @@ function frame(now) {
   }
   updatePlayers(now, Math.min(0.1, Math.max(0.016, (now - (frame.t || now)) / 1000)))
   frame.t = now
+  отсечь(c, reflections)
   r.render(s, c)
   requestAnimationFrame(frame)
 }

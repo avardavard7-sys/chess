@@ -24,9 +24,9 @@ const operations = new Set([
   'noDraw',
   'leave',
 ])
-export function step(snapshot, uid, req, now = Date.now()) {
+export function step(snapshot, uid, req, now = Date.now(), capacity = 48) {
   const { room, name, elo, blocks } = snapshot,
-    c = new Club(() => now)
+    c = new Club(() => now, capacity)
   if (!operations.has(req?.op)) throw Error('Неизвестная команда')
   c.users = new Map((room.users || []).map((p) => [p.id, p]))
   c.games = (room.games || []).map(({ fen, ...g }) => ({ ...g, board: new Chess(fen) }))

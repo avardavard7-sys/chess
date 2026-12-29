@@ -298,10 +298,16 @@ export function connection() {
       const { car, air, ...payload } = req
       if (req.pos) payload.pos = { ...координатыЗала(req.pos), avatar: req.pos.avatar % 6 }
       try {
-        const { data, error } = await db.functions.invoke('hk-palace', {
-          body: { ...payload, op: req.op || 'sync' },
-          signal: AbortSignal.timeout(15000),
-        })
+        let data, error
+        for (let attempt = 0; attempt < (req.op === 'join' ? 3 : 1); attempt++) {
+          ;({ data, error } = await db.functions.invoke('hk-palace', {
+            body: { ...payload, op: req.op || 'sync' },
+            signal: AbortSignal.timeout(15000),
+          }))
+          const занят = error?.context?.status === 409 || /Зал занят/.test(data?.error || '')
+          if (!занят || req.op !== 'join' || attempt === 2) break
+          await new Promise(resolve => setTimeout(resolve, 200 + Math.random() * 800))
+        }
         if (error) {
           if (error.context?.status === 401) throw Error('Сессия истекла. Обнови страницу.')
           throw Error('Нет связи с дворцом. Повторяем подключение…')

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+const ЛЮДЕЙ = Number(process.env.HK_TEST_CAPACITY || 48)
 const папка = mkdtempSync(join(tmpdir(), 'зал-'))
 const сервер = fileURLToPath(new URL('./server.js', import.meta.url))
 writeFileSync(
@@ -77,6 +78,7 @@ export function createBrowserClient() {
             uid,
             body,
             Date.now(),
+            ${ЛЮДЕЙ},
           )
           if (итог.update) {
             мир.зал.room = итог.nextroom
@@ -122,7 +124,6 @@ process.env.NEXT_PUBLIC_SUPABASE_URL ||= 'https://x.supabase.co'
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= 'k'
 const { connection } = await import(pathToFileURL(выход).href)
 const мир = globalThis.мир
-const ЛЮДЕЙ = 48
 const начало = performance.now()
 const место = (и, t) => {
   const угол = (и / ЛЮДЕЙ) * Math.PI * 2 + (t / 1000) * 0.35
@@ -182,7 +183,7 @@ const замер = setInterval(() => {
     }
   }
 }, 33)
-await new Promise((готово) => setTimeout(готово, 6000))
+await new Promise((готово) => setTimeout(готово, ЛЮДЕЙ > 48 ? 12000 : 6000))
 clearInterval(замер)
 идет = false
 const секунд = (performance.now() - отметка) / 1000
@@ -195,14 +196,14 @@ assert.ok(клиенты.slice(ЛЮДЕЙ).every((к) => /Зал заполне�
 const подписок = вошли.map((к) => [...мир.каналы.get(к.uid)].filter((канал) => канал.тема.startsWith('hk:v1:p:')).length)
 assert.ok(Math.max(...подписок) <= 21, 'подписок ' + Math.max(...подписок))
 assert.ok(Math.min(...подписок) >= 13)
-assert.ok(позиций <= 82 && позиций > 40, 'позиций в секунду ' + позиций)
+assert.ok(позиций <= (ЛЮДЕЙ > 48 ? 100 : 82) && позиций > 40, 'позиций в секунду ' + позиций)
 assert.ok(запросов < 30, 'запросов в секунду ' + запросов)
 const скорост = 0.35 * (6 + 5 * 2.4)
 assert.ok(замеров > 20000)
-assert.ok(худший < скорост * 1.3 + 1, 'отставание ' + худший)
+assert.ok(худший < скорост * (ЛЮДЕЙ > 48 ? 2 : 1.3) + 1, 'отставание ' + худший)
 assert.ok(рывок < скорост * 3.2, 'рывок ' + рывок + ' при скорости ' + скорост)
 console.log(
-  'PASS 48 clients on the real link and server logic: ' +
+  'PASS ' + ЛЮДЕЙ + ' clients on the real link and server logic: ' +
     позиций.toFixed(0) +
     ' position msgs/s total, ' +
     запросов.toFixed(1) +
