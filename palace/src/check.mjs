@@ -1,3 +1,4 @@
+import './тест-управление.mjs'
 import assert from 'node:assert/strict'
 import { step } from './server.js'
 import { packet } from './link.js'

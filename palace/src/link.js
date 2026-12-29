@@ -1,3 +1,4 @@
+import { пределЗала, координатыЗала } from './пространство.js'
 import { schoolDirectory } from './school.js'
 import { создатЛавку, рейтингШколы } from './лавка.js'
 import { создатУспехи } from './успехи.js'
@@ -12,8 +13,9 @@ const finite = (v, m) => Number.isFinite(v) && Math.abs(v) <= m
 export function packet(d) {
   if (
     !d ||
-    !finite(d.x, 50) ||
-    !finite(d.y, 50) ||
+    !finite(d.x, пределЗала) ||
+    !finite(d.y, пределЗала) ||
+    Math.hypot(d.x, d.y) > пределЗала ||
     !finite(d.z, 24) ||
     d.z < 0 ||
     !finite(d.face, 1e6) ||
@@ -294,7 +296,7 @@ export function connection() {
         (n - lastRead >= interval || (desired > rev && n - lastRead > 180 && n >= срокЧтения)))
     ) {
       const { car, air, ...payload } = req
-      if (req.pos) payload.pos = { ...req.pos, avatar: req.pos.avatar % 6 }
+      if (req.pos) payload.pos = { ...координатыЗала(req.pos), avatar: req.pos.avatar % 6 }
       try {
         const { data, error } = await db.functions.invoke('hk-palace', {
           body: { ...payload, op: req.op || 'sync' },
@@ -305,7 +307,7 @@ export function connection() {
           throw Error('Нет связи с дворцом. Повторяем подключение…')
         }
         if (data.error) throw Error(data.error)
-        view = data.view
+        view = { ...data.view, users: data.view.users.map((p) => координатыЗала(p, true)) }
         rev = data.rev
         lastRead = responseAt = performance.now()
         backoff = 0

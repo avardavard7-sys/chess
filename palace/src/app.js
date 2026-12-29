@@ -1,3 +1,9 @@
+import { крайАтриума, галереи } from './галерея.js'
+import {
+  глубина, переход, конец, ширина, план, границы, расставить, экспонаты,
+  осьСтола, стол1, стол2, путьСдвиг, путьМасштаб,
+} from './пространство.js'
+import { угол as angle, джойстик, движение, автокамера } from './управление.js'
 import { titles, loadElves } from './elves.js'
 import { создатЖителей, шагЖителей } from './жители.js'
 import { защититЭкран, слабоеУстройство, качество } from './экран.js'
@@ -294,20 +300,23 @@ function barrier(a, b, cam = false, h = 1) {
     w = cam ? 0.18 : 0.41
   if (d < 24.65 - w) return false
   if (d < 25.62 + w && (abs(u) + w > R.open * 4.06 || (cam && h > 4.83))) return true
-  if (abs(u) + w > (d < 32.58 + w ? 8.55 : 10.98) || d > 44.7 - w || (cam && h > 5.63)) return true
+  if (abs(u) + w > ширина(d - w) || d > конец - w || (cam && h > 5.63)) return true
+  if (cam && R.mode === 'shop' && h < 3.42 && hypot(u, d - 30) < 1.16) return true
+  if (cam && R.jet && h < 4.3 && hypot(u, d - 30.15) < 1.62) return true
   return R.blocks.some(
     ([x, y, X, Y, H]) =>
       (!cam || h < H + w) && hypot(max(0, abs(u - x) - X), max(0, abs(d - y) - Y)) < w,
   )
 }
 
+const ободы = галереи(geo, data.items)
 let groups = new Map(),
   trees = [],
   limbs = [],
   crowns = []
 for (let [key, n, mat, ar, g] of data.items) {
   let a = new T.Matrix4().set(...ar),
-    mesh = geo[key],
+    mesh = n === 'rim' && ar[11] < 20 ? ободы.get(key) : geo[key],
     material = materials[mat]
   if (g === 'Га' && art.remove.includes(n)) continue
   if (/^level(8|16)pillar/.test(n)) {
@@ -339,7 +348,7 @@ for (let [key, n, mat, ar, g] of data.items) {
     continue
   }
   if (n === 'crown') crowns.push(a)
-  let id = key + '-' + mat
+  let id = key + '-' + mat + (mesh === geo[key] ? '' : '-галерея')
   if (!groups.has(id)) groups.set(id, { mesh, material, arr: [] })
   groups.get(id).arr.push(a)
 }
@@ -379,7 +388,7 @@ solid.onBeforeCompile = (h) => {
       '#include <opaque_fragment>',
       `
  vec3 p=roomP;
- float edge=min(abs(abs(p.x)-(p.y<32.4?9.1:11.3)),abs(p.y-45.3));
+ float edge=min(abs(abs(p.x)-(p.y<${переход.toFixed(3)}?9.1:15.3)),abs(p.y-${(конец + 0.6).toFixed(3)}));
  float bands=pow(max(0.,cos(1.92*p.y+.61*p.x-.38*p.z)),3.);
  if(p.y>25.6 && p.z<5.91){
   float ao=.53+.47*smoothstep(0.,.57,p.z);
@@ -406,7 +415,7 @@ marble.onBeforeCompile = (h) => {
  vec2 p=roomP.xy, q=abs(fract(p/1.8)-.5);
  float v=sin(p.x*3.+p.y*2.+sin(p.x*6.)+.4*sin(p.y*7.));
  float shade=(1.-.46*exp(-abs(length(p-vec2(0.,30.)))*.96))*(1.-.36*smoothstep(5.2,9.6,abs(p.x)));
- float shadow=length((abs(vec2(p.x,p.y-38.11))-vec2(5.72,2.56))*vec2(1.,.78));
+ float shadow=length((abs(vec2(p.x,p.y-${((стол1 + стол2) / 2).toFixed(3)}))-vec2(8.,${((стол2 - стол1) / 2).toFixed(3)}))*vec2(1.,.78));
  shade*=.99-.5*exp(-.73*shadow*shadow);
  shade*=.99-.32*exp(-abs(length(p-vec2(0.,30.))-1.)*2.);
  outgoingLight*=shade*(.94+.042*v-.13*pow(abs(v),18.))*(1.-.24*smoothstep(.49,.5,max(q.x,q.y)));
@@ -428,6 +437,7 @@ const glass = new T.MeshStandardMaterial({
   metalness: 0.5,
 })
 for (let [key, [verts, idx, colors]] of Object.entries(art.geo)) {
+  расставить(key, verts)
   let p = [],
     rgb = [],
     gp = []
@@ -521,19 +531,19 @@ for (let R of rooms) {
     R.mode === 'shop' ? 'island' : 'kiosk',
   ]) {
     newPart(hall, n)
-    R.blocks.push(...art.blocks[n])
+    R.blocks.push(...границы(n, art.blocks[n]))
   }
   if (['Обучение', 'Задачи', 'Школа'].includes(R.name)) {
     newPart(hall, 'academy')
     for (let j = 0; j < 21; j++) {
-      let n = lettering(hall, String(j + 1), ...stagePoint(j), высотаКурса(j) + 0.018, 3.5, 1.2)
+      let n = lettering(hall, String(j + 1), ...план('academy', ...stagePoint(j)), высотаКурса(j) + 0.018, 3.5, 1.2)
       n.rotation.x = 0
     }
   }
   if (R.mode === 'shop') {
     art.merch.forEach(([n, u, d, z], i) => {
       let m = newPart(hall, n)
-      m.position.set(u, d, z)
+      m.position.set(...(d > 32 ? план('shop', u, d) : [u, d]), z)
       if (n === 'bag') lettering(m, '♞', 0, -0.372, 0.89, 1.55, 0.54)
       R.items.push(m)
     })
@@ -568,8 +578,8 @@ for (let R of rooms) {
           lettering(
             hall,
             ['♞', '♛', '♜', '♝'][j % 4],
-            k * (j < 2 ? 8.88 : 11.26),
-            27.65 + j * 3.21,
+            k * (j < 2 ? 8.88 : 15.26),
+            глубина(27.65 + j * 3.21),
             2.75,
             4.5,
             2.16,
@@ -598,7 +608,7 @@ function состоянияТем() {
 function подъемВМире(a, b, l) {
   if (hypot(a, b) < 30) return 0
   const o = local(a, b, l)
-  return o.R.тропа ? подъемПути(o.u, o.d) : 0
+  return o.R.тропа ? подъемПути(o.u / путьМасштаб, (o.d - путьСдвиг) / путьМасштаб) : 0
 }
 function табличка(имя) {
   const холст = document.createElement('canvas')
@@ -671,16 +681,17 @@ function populate(R) {
       [39.7, 8.15],
       [44.4, 8.15],
     ])
-      lettering(hall, '♞', u * side, d - 0.15, 5.55, 1.4, 0.55)
+      lettering(hall, '♞', (d > 33 ? u + 4 : u) * side, глубина(d) - 0.15, 5.55, 1.4, 0.55)
   if (R.mode === 'shop') {
-    guest(2, -10.1, 37.83, -pi / 2)
-    guest(4, 10.1, 35.12, pi / 2)
+    guest(2, -11.95, глубина(37.83), -pi / 2)
+    guest(4, 11.4, глубина(36.12), pi / 2)
   }
   if (R.l < 2) {
     const убранство = создатУбранство(T, R.name, R.mode),
       обстановка = new T.Mesh(убранство.геометрия, solid)
+    расставить('декор', убранство.геометрия.attributes.position.array)
     hall.add(обстановка)
-    R.blocks.push(...убранство.блоки)
+    R.blocks.push(...границы('декор', убранство.блоки))
     const рисунок =
       R.mode === 'shop' || ['Клуб', 'Онлайн', 'Вдвоём'].includes(R.name)
         ? null
@@ -690,13 +701,13 @@ function populate(R) {
       карта.colorSpace = T.SRGBColorSpace
       карта.anisotropy = 4
       const табло = new T.Mesh(
-        new T.PlaneGeometry(5.4, 3.04),
+        new T.PlaneGeometry(8.1, 4.56),
         new T.MeshBasicMaterial({ map: карта, toneMapped: false }),
       )
       табло.rotation.x = pi / 2
-      табло.position.set(0, 44.5, 3.4)
-      const рама = new T.Mesh(new T.BoxGeometry(5.72, 0.12, 3.36), materials['Орех'])
-      рама.position.set(0, 44.58, 3.4)
+      табло.position.set(0, конец - 0.2, 3.4)
+      const рама = new T.Mesh(new T.BoxGeometry(8.42, 0.12, 4.88), materials['Орех'])
+      рама.position.set(0, конец - 0.12, 3.4)
       hall.add(рама, табло)
       R.табло = { холст: рисунок, карта, спрошено: -1e9 }
     }
@@ -721,18 +732,20 @@ function populate(R) {
   }
   if (['Обучение', 'Задачи', 'Школа'].includes(R.name)) {
     R.тропа = создатТропу(T, разделыКурсов)
+    R.тропа.группа.scale.set(путьМасштаб, путьМасштаб, 1)
+    R.тропа.группа.position.y = путьСдвиг
     hall.add(R.тропа.группа)
   }
   if (R.name === 'Клуб' || R.name === 'Онлайн' || R.name === 'Вдвоём') {
     setupStage(R)
-    guest(5, 5.72, 41.84, 0, true)
-    guest(0, 5.72, 39.5, pi, true)
+    guest(5, осьСтола, стол2 + 1.17, 0, true)
+    guest(0, осьСтола, стол2 - 1.17, pi, true)
 
     let tag = new T.Mesh(
       new T.BoxGeometry(2.57, 0.07, 0.62),
       new T.MeshBasicMaterial({ color: 0x0a302b }),
     )
-    tag.position.set(-5.72, 35.44, 2.64)
+    tag.position.set(-осьСтола, стол1 - 0.11, 2.64)
     hall.add(tag)
   }
 }
@@ -904,24 +917,25 @@ let hero,
   keys = {},
   timer
 let auto = true,
-  basis = 0,
   moving = false,
-  manual = false
-const angle = (a) => Math.atan2(sin(a), cos(a))
+  паузаКамеры = 0,
+  удаление = 0
 $('follow').onclick = () => {
   auto = !auto
   moving = false
-  manual = false
+  паузаКамеры = 0
   $('follow').setAttribute('aria-pressed', auto)
   $('follow').textContent = auto ? 'Авто' : 'Вручную'
   hint(auto ? 'Камера следует за героем' : 'Поверни камеру пальцем или мышью')
 }
 const unlock = () => {
   moving = false
-  manual = false
+  паузаКамеры = 0
   keys = {}
   mouse = joy = null
+  удаление = 0
   dx = dy = 0
+  stick.classList.remove('двигается')
   $('nub').style.transform = ''
 }
 function hint(t) {
@@ -985,7 +999,7 @@ $('run').onclick = () => {
   $('run').setAttribute('aria-pressed', turbo)
 }
 onkeydown = (e) => {
-  if (!playing || panel.open || arc.active()) return
+  if (!playing || panel.open || arc.active() || забегИдет || e.target?.matches?.('input,textarea,select')) return
   if (e.code === 'KeyE' && !e.repeat) openStand()
   keys[e.code] = 1
   if (e.code === 'Space') {
@@ -996,43 +1010,52 @@ onkeydown = (e) => {
 }
 onkeyup = (e) => delete keys[e.code]
 onblur = unlock
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) unlock()
+})
 r.domElement.onpointerdown = (e) => {
-  if (!playing) return
+  if (!playing || mouse || panel.open || e.pointerId === joy) return
   mouse = e
   r.domElement.setPointerCapture(e.pointerId)
 }
 stick.onpointerdown = (e) => {
+  if (!playing || joy != null || panel.open) return
+  e.preventDefault()
   joy = e.pointerId
   stick.setPointerCapture(joy)
   control(e)
 }
 function control(e) {
   if (joy === e.pointerId) {
-    let a = stick.getBoundingClientRect(),
-      px = e.clientX - a.x - a.width / 2,
-      py = e.clientY - a.y - a.height / 2,
-      d = max(32, hypot(px, py))
-    dx = px / d
-    dy = -py / d
-    $('nub').style.transform = 'translate(' + dx * 32 + 'px,' + -dy * 32 + 'px)'
+    const a = stick.getBoundingClientRect(),
+      px = e.clientX - a.left - a.width / 2,
+      py = a.top + a.height / 2 - e.clientY,
+      радиус = a.width * 0.302
+    ;[dx, dy] = джойстик(px, py, радиус)
+    stick.style.setProperty('--курс', Math.atan2(dx, dy) + 'rad')
+    stick.classList.toggle('двигается', !!(dx || dy))
+    $('nub').style.transform = 'translate(' + dx * радиус + 'px,' + -dy * радиус + 'px)'
   }
   if (mouse?.pointerId === e.pointerId) {
     let turn = (e.clientX - mouse.clientX) * 0.005
     yaw = angle(yaw + turn)
-    if (moving) basis = angle(basis + turn)
-    manual = true
+    паузаКамеры = 2
     pitch = max(-0.3, min(0.86, pitch + (e.clientY - mouse.clientY) * 0.004))
     mouse = e
   }
 }
 onpointermove = control
-onpointerup = onpointercancel = (e) => {
+onpointerup = onpointercancel = stick.onlostpointercapture = r.domElement.onlostpointercapture = (e) => {
   if (e.pointerId === joy) {
     joy = null
     dx = dy = 0
+    stick.classList.remove('двигается')
     $('nub').style.transform = ''
   }
-  if (e.pointerId === mouse?.pointerId) mouse = null
+  if (e.pointerId === mouse?.pointerId) {
+    mouse = null
+    паузаКамеры = 2
+  }
 }
 const spots = [
   [0, -6, -7],
@@ -1085,7 +1108,7 @@ function step(a, b) {
     d = hypot(a, b),
     deck = w <= 1.25 && abs(b) >= 11.39
   if (stair >= 0) {
-    if (w > 1.23) return
+    if (w > 1.25) return
     if (b >= 11.4) {
       level = stair + 1
       stair = -1
@@ -1103,7 +1126,7 @@ function step(a, b) {
     if (pillar(a, b, level, 1.14)) return
     if (w < 1.25 && y <= -11.4 && b > -11.4 && level < 2) stair = level
     else if (w < 1.25 && y >= 11.4 && b < 11.4 && level > 0) stair = level - 1
-    else if (level > 0 && d < 19.58 && (!deck || (level === 2 && b < 0 && b > -11.8))) return
+    else if (level > 0 && d < крайАтриума(a, b) + 0.64 && (!deck || (level === 2 && b < 0 && b > -11.8))) return
     else if (!level && w < 1.89 && b > -11.4 && b < -3.2) return
   }
   x = a
@@ -1113,30 +1136,42 @@ function step(a, b) {
 function tick(dt) {
   let h = dx + (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0),
     v = dy + (keys.KeyW || keys.ArrowUp || 0) - (keys.KeyS || keys.ArrowDown || 0)
-  let speed = turbo || keys.ShiftLeft || keys.ShiftRight ? 7.5 : 4.1,
-    d = hypot(h, v),
-    k = (dt * speed) / max(d, 1)
-  if (d > 0.06) {
-    // Keep movement independent of automatic camera rotation during a continuous press.
-    if (!moving) basis = auto && !manual ? angle(pi - face) : yaw
-    moving = true
-    if (!mouse) manual = false
-    let ref = r.draw ? 0 : auto ? basis : yaw
-    let vx = h * cos(ref) + v * sin(ref),
-      vy = v * cos(ref) - h * sin(ref)
-    step(x + vx * k, y)
-    step(x, y + vy * k)
-    face = pi - Math.atan2(vx, vy)
-    walk += dt * speed * 2.52
-  } else moving = false
-  if (auto && !manual && !mouse) {
-    let delta = angle(pi - face - yaw)
-    yaw = angle(yaw + Math.sign(delta) * min(4.5 * dt, abs(delta) * (1 - Math.exp(-7 * dt))))
+  const speed = turbo || keys.ShiftLeft || keys.ShiftRight ? 7.5 : 4.1
+  паузаКамеры = max(0, паузаКамеры - dt)
+  moving = false
+  if (hypot(h, v) > 0.015) {
+    if (auto && !r.draw && !mouse && !паузаКамеры && stair < 0 && hypot(x, y) > 21) {
+      const { R, u, d } = local(x, y, level)
+      yaw = автокамера(yaw, h, v, u, d, -R.v, dt)
+    }
+    if (auto && !r.draw && !mouse && !паузаКамеры && stair >= 0 && v > 0.4 && abs(h) < 0.08) {
+      const поправка = angle((cos(yaw) < 0 ? pi : 0) - yaw)
+      if (abs(поправка) < 0.38) yaw = angle(yaw + поправка * (1 - Math.exp(-5 * dt)))
+    }
+    const [vx, vy] = движение(h, v, r.draw ? 0 : yaw)
+    const a = x, b = y
+    let X = a + vx * speed * dt
+    const Y = b + vy * speed * dt
+    if (stair >= 0) {
+      const ось = Math.sign(a) * 13.5
+      X = max(ось - 1.22, min(ось + 1.22, X))
+    }
+    step(X, Y)
+    if (x === a && y === b) {
+      if (vx) step(X, b)
+      if (vy) step(x, Y)
+    }
+    const путь = hypot(x - a, y - b)
+    moving = путь > 1e-6
+    if (moving) {
+      face = angle(face + angle(pi - Math.atan2(vx, vy) - face) * (1 - Math.exp(-19 * dt)))
+      walk += путь * 2.52
+    }
   }
   vz -= 18 * dt
   jump = max(0, jump + vz * dt)
   if (!jump) vz = 0
-  for (let [o, side] of limbs) o.rotation.x = side * (jump ? 0.39 : d > 0.06 ? 0.51 * sin(walk) : 0)
+  for (let [o, side] of limbs) o.rotation.x = side * (jump ? 0.39 : moving ? 0.51 * sin(walk) : 0)
   for (let [i, o] of coins.entries())
     if (
       o.visible &&
@@ -1208,14 +1243,14 @@ function targetAction() {
   if (d >= 21.35 && d < 25.35 && abs(u) < 3.25 && R.open < 0.98)
     return { R, label: 'Открыть', door: true, x: 0, y: 25.25 }
   if (d < 25.35) return
-  if (['Обучение', 'Задачи', 'Школа'].includes(R.name) && d > 31.97 && d < 44.72) {
+  if (['Обучение', 'Задачи', 'Школа'].includes(R.name) && d > переход && d < конец) {
     for (let j = 0; j < 21; j++) {
-      let [cx, cy] = stagePoint(j)
-      if (abs(u - cx) < 1.13 && abs(d - cy) < 0.89)
+      let [cx, cy] = план('academy', ...stagePoint(j))
+      if (abs(u - cx) < 1.13 * путьМасштаб && abs(d - cy) < 0.89 * путьМасштаб)
         return { R, course: j, label: j + 1 + ' · ' + COURSES[j].title, x: cx, y: cy }
     }
   }
-  if (R.витрина && (abs(u) > (d < 32 ? 5.5 : 7.8) || d > 41.8)) {
+  if (R.витрина) {
     const место = ближнееМесто(R.витрина.места, u, d)
     if (место)
       return {
@@ -1249,25 +1284,25 @@ function targetAction() {
     }
   if (
     ['Клуб', 'Онлайн', 'Вдвоём'].includes(R.name) &&
-    ((abs(u + 5.72) < 2.35 && abs(d - 35.55) < 2.57) ||
-      (abs(u - 5.72) < 2.35 && abs(d - 40.67) < 2.57))
+    ((abs(u + осьСтола) < 2.35 && abs(d - стол1) < 2.57) ||
+      (abs(u - осьСтола) < 2.35 && abs(d - стол2) < 2.57))
   )
     return {
       R,
       watch: true,
       label: u < 0 && currentTable() ? 'Смотреть в эфире' : 'Смотреть запись',
-      x: Math.sign(u) * 5.72,
-      y: u < 0 ? 35.55 : 40.67,
+      x: Math.sign(u) * осьСтола,
+      y: u < 0 ? стол1 : стол2,
     }
-  if (R.mode !== 'shop' && abs(abs(u) - 5.72) < 2.37 && min(abs(d - 35.55), abs(d - 40.67)) < 2.6)
+  if (R.mode !== 'shop' && abs(abs(u) - осьСтола) < 2.37 && min(abs(d - стол1), abs(d - стол2)) < 2.6)
     return {
       R,
       label: R.mode === 'games' ? R.name : 'К столу',
-      x: Math.sign(u) * 5.72,
-      y: d < 38 ? 35.55 : 40.67,
+      x: Math.sign(u) * осьСтола,
+      y: d < (стол1 + стол2) / 2 ? стол1 : стол2,
     }
-  if (R.mode === 'shop' && abs(u) > (d < 32 ? 6.4 : 8.7))
-    return { R, label: 'Витрина', shelf: true, x: Math.sign(u) * (d < 32 ? 9 : 11), y: d }
+  if (R.mode === 'shop' && abs(u) > ширина(d) - 2.25)
+    return { R, label: 'Витрина', shelf: true, x: Math.sign(u) * ширина(d), y: d }
 }
 const near = () => targetAction()?.R
 function nearby() {
@@ -1303,56 +1338,87 @@ function фотоТовара(адрес, готово) {
       запис.готова = true
       for (const дело of запис.ждут.splice(0)) дело()
     }
+    запис.картинка.onerror = () => { запис.ждут.length = 0; фотоЛавки.delete(адрес) }
     запис.картинка.src = адрес
   }
   if (!запис.готова && готово) запис.ждут.push(готово)
   return запис.готова ? запис.картинка : null
 }
 function рисоватМесто(м) {
-  const п = м.холст.getContext('2d'),
-    т = м.товар
-  п.fillStyle = т ? '#fffaf0' : '#103d32'
-  п.fillRect(0, 0, 256, 320)
+  const п = м.холст.getContext('2d'), т = м.товар
+  п.fillStyle = '#0a3029'
+  п.fillRect(0, 0, 384, 480)
+  п.strokeStyle = '#ceaa68'
+  п.lineWidth = 3
+  п.strokeRect(9, 9, 366, 462)
   п.textAlign = 'center'
   п.textBaseline = 'middle'
-  const фото = т?.images[0] ? фотоТовара(т.images[0], () => м.товар === т && рисоватМесто(м)) : null
+  const фото = т?.images[0] ? фотоТовара(т.images[0], () => м.товар?.images[0] === т.images[0] && рисоватМесто(м)) : null
   if (фото) {
-    const доля = Math.max(256 / фото.width, 232 / фото.height),
-      ш = 256 / доля,
-      в = 232 / доля
-    п.drawImage(фото, (фото.width - ш) / 2, (фото.height - в) / 2, ш, в, 0, 0, 256, 232)
+    п.fillStyle = '#fffdf6'
+    п.fillRect(18, 18, 348, 306)
+    const k = min(328 / фото.naturalWidth, 286 / фото.naturalHeight)
+    const w = фото.naturalWidth * k, h = фото.naturalHeight * k
+    п.drawImage(фото, 192 - w / 2, 171 - h / 2, w, h)
   } else {
-    п.fillStyle = т ? '#e9dcc0' : '#0c2f27'
-    п.fillRect(0, 0, 256, 232)
-    п.fillStyle = '#d9a441'
-    п.font = '130px serif'
-    п.fillText('♞', 128, 120)
+    const свет = п.createRadialGradient(192, 148, 4, 192, 148, 210)
+    свет.addColorStop(0, '#296450')
+    свет.addColorStop(1, '#0a3029')
+    п.fillStyle = свет
+    п.fillRect(18, 18, 348, 306)
+    п.fillStyle = '#f1c878'
+    // Золотая корона не зависит от набора символов на телефоне.
+    п.beginPath()
+    п.moveTo(117, 205)
+    for (const [x, y] of [[96, 114], [152, 159], [192, 92], [232, 159], [288, 114], [267, 205]])
+      п.lineTo(x, y)
+    п.closePath()
+    п.fill()
+    п.fillRect(117, 215, 150, 13)
+    for (const [x, y] of [[96, 108], [192, 84], [288, 108]]) {
+      п.beginPath()
+      п.arc(x, y, 9, 0, 2 * pi)
+      п.fill()
+    }
   }
-  п.fillStyle = т ? '#173a30' : '#ffe39c'
-  п.font = 'bold 24px system-ui, sans-serif'
-  п.fillText(т ? т.name : 'Скоро приз', 128, 256, 236)
-  if (т) {
-    п.fillStyle = '#103d32'
-    п.fillRect(48, 276, 160, 36)
-    п.fillStyle = '#ffd35a'
-    п.font = 'bold 22px system-ui, sans-serif'
-    п.fillText(т.price + ' коинов', 128, 295, 150)
+  п.fillStyle = '#fff7dc'
+  п.font = 'bold 25px system-ui, sans-serif'
+  const имя = т?.name || 'Ход Конём'
+  let строка = '', строки = []
+  for (const слово of имя.split(/\s+/)) {
+    const новая = строка ? строка + ' ' + слово : слово
+    if (строка && п.measureText(новая).width > 334) {
+      строки.push(строка)
+      строка = слово
+    } else строка = новая
   }
+  строки.push(строка)
+  if (строки.length > 2) {
+    while (п.measureText(строки[1] + '…').width > 330) строки[1] = строки[1].slice(0, -1)
+    строки[1] += '…'
+  }
+  строки.slice(0, 2).forEach((текст, i) => п.fillText(текст, 192, строки.length === 1 ? 364 : 349 + i * 31, 338))
+  п.fillStyle = '#f3ca78'
+  п.fillRect(53, 405, 278, 49)
+  п.fillStyle = '#103d32'
+  п.font = 'bold 26px system-ui, sans-serif'
+  п.fillText(т ? т.price + ' коинов' : 'Скоро в витрине', 192, 429, 256)
   м.карта.needsUpdate = true
 }
 function создатВитрину(hall) {
-  const места = местаВитрины()
+  const места = экспонаты(местаВитрины())
   for (const м of места) {
     м.холст = document.createElement('canvas')
-    м.холст.width = 256
-    м.холст.height = 320
+    м.холст.width = 384
+    м.холст.height = 480
     м.карта = new T.CanvasTexture(м.холст)
     м.карта.colorSpace = T.SRGBColorSpace
+    м.карта.anisotropy = 4
     м.товар = null
     const узел = new T.Group(),
-      рама = new T.Mesh(new T.BoxGeometry(1.76, 0.07, 2.16), materials['Латунь']),
+      рама = new T.Mesh(new T.BoxGeometry(2.59, 0.07, 3.19), materials['Латунь']),
       лист = new T.Mesh(
-        new T.PlaneGeometry(1.62, 2.02),
+        new T.PlaneGeometry(2.48, 3.1),
         new T.MeshBasicMaterial({ map: м.карта, toneMapped: false }),
       )
     рама.position.y = 0.045
@@ -1377,7 +1443,10 @@ function обновитВитрину(в) {
   в.версия = лавка.версия
   в.места.forEach((м, и) => {
     const т = лавка.товары[и] || null
-    if (м.товар?.id === т?.id && м.товар?.price === т?.price && м.товар?.name === т?.name) return
+    if (м.товар?.id === т?.id && м.товар?.price === т?.price && м.товар?.name === т?.name && м.товар?.images[0] === т?.images[0]) {
+      м.товар = т
+      return
+    }
     м.товар = т
     рисоватМесто(м)
   })
@@ -3456,7 +3525,7 @@ function setupStage(R) {
     new T.PlaneGeometry(5.28, 5.28),
     new T.MeshBasicMaterial({ map: texture, toneMapped: false }),
   )
-  screen.position.set(0, 44.68, 3.27)
+  screen.position.set(0, конец - 0.05, 3.27)
   screen.rotation.x = pi / 2
   R.hall.add(screen)
   R.stage = { canvas, texture, people: [], tag: null, key: '', pieces: [] }
@@ -3498,8 +3567,8 @@ function updateStage(R) {
   t.tag = lettering(
     R.hall,
     match ? 'В эфире  ·  Смотреть' : 'Учебная партия',
-    -5.72,
-    35.38,
+    -осьСтола,
+    стол1 - 0.17,
     2.64,
     2.45,
     0.48,
@@ -3507,7 +3576,7 @@ function updateStage(R) {
   for (let side of [-1, 1]) {
     let av = match ? who(side < 0 ? match.w : match.b)?.avatar : side < 0 ? 3 : 4
     let body = (chars[av] || chars[0]).clone()
-    body.position.set(-5.72, 35.55 + 1.17 * side, 0.032)
+    body.position.set(-осьСтола, стол1 + 1.17 * side, 0.032)
     body.rotation.z = side < 0 ? pi : 0
     body.scale.setScalar(0.367)
     for (let o of body.children) if (o.isGroup) o.rotation.x = o.position.z < 2.3 ? -0.76 : -0.96
@@ -3557,8 +3626,8 @@ function updateStage(R) {
       o.setMatrixAt(
         o.count++,
         new T.Matrix4().makeTranslation(
-          -5.72 + ((j % 8) - 3.5) * 0.174,
-          35.55 + (3.5 - (j >> 3)) * 0.174,
+          -осьСтола + ((j % 8) - 3.5) * 0.174,
+          стол1 + (3.5 - (j >> 3)) * 0.174,
           1.199,
         ),
       )
@@ -4885,10 +4954,9 @@ function frame(now) {
     $('floor').textContent = stair < 0 ? level + 1 + ' этаж' : stair + 1 + ' ↔ ' + (stair + 2)
     sh.uniforms.player.value.set(x, y)
     const inside = min(1, max(0, (hypot(x, y) - 24) / 2.5)),
-      tilt = min(1.03, pitch + (wide ? 0.32 + 0.11 * inside : 0.32 * inside)),
-      offset = wide ? (c.aspect < 1 ? 0.15 : 0.29) : inside * 0.235
+      tilt = min(1.03, pitch + (wide ? 0.26 : 0) + (auto ? inside * (wide ? 0.14 : 0.29) : 0))
     const p = new V(x, y, z + 1.44 + jump * 0.66 + подъем)
-    const target = new V(sin(yaw - offset) * cos(tilt), cos(yaw - offset) * cos(tilt), -sin(tilt))
+    const target = new V(sin(yaw) * cos(tilt), cos(yaw) * cos(tilt), -sin(tilt))
     let dist = wide ? (c.aspect < 1 ? 6.15 : 5.65) : c.aspect < 1 ? 5.4 : 4.55
     if (inside > 0 && cos(yaw + local(x, y, level).R.v) > 0.68)
       dist = min(dist, 3.55 + max(0, hypot(x, y) - 28) * 0.33)
@@ -4911,17 +4979,13 @@ function frame(now) {
         break
       }
     }
+    // При препятствии приблизить сразу, возвращать дистанцию плавно.
+    удаление = !удаление || dist < удаление ? dist : удаление + (dist - удаление) * (1 - Math.exp(-7 * кадрДт))
+    dist = удаление
     c.position.copy(p).addScaledVector(target, -dist)
     if (stair >= 0) c.position.z -= cos(yaw) * dist * 0.29
     c.position.z = max(c.position.z, p.z - 0.93)
-    const shift = wide
-      ? dist * (c.aspect < 1 ? 0.08 : 0.19)
-      : min(1, max(0, (hypot(x, y) - 24) * 0.4)) * dist * 0.18
-    c.lookAt(
-      p.x + shift * cos(yaw),
-      p.y - shift * sin(yaw),
-      p.z + (wide ? dist * 0.184 : 0.38 + inside * 0.29),
-    )
+    c.lookAt(p.x, p.y, p.z + (wide ? dist * 0.145 : min(dist * 0.16, 0.38 + inside * 0.29)))
     hero.visible = dist > 2.15
   } else {
     c.position.set(-5, -17, 3.1)

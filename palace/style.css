@@ -191,8 +191,13 @@ footer {
   align-items: flex-end;
 }
 #stick {
-  width: 118px;
-  height: 118px;
+  position: relative;
+  --размер: clamp(144px, 42dvh, 182px);
+  width: var(--размер);
+  height: var(--размер);
+  flex: none;
+  touch-action: none;
+  box-shadow: inset 0 0 0 5px #142e2544, inset 0 0 22px #081c2260, 0 4px 16px #0002;
   border: 2px solid #fff7;
   border-radius: 50%;
   background: #12292766;
@@ -201,9 +206,11 @@ footer {
   margin-right: auto;
 }
 #nub {
-  background: #fff7ddc9;
-  height: 47px;
-  width: 47px;
+  background: radial-gradient(circle at 38% 28%, #fffced, #f7d38dea);
+  pointer-events: none;
+  border: 2px solid #fffbef;
+  height: 39%;
+  width: 39%;
   border-radius: 100%;
   box-shadow: 0 2px 12px #0004;
 }
@@ -254,10 +261,6 @@ footer {
   #profile span {
     display: none;
   }
-  #stick {
-    width: 102px;
-    height: 102px;
-  }
 }
 @media (max-height: 530px) {
   #deck {
@@ -272,10 +275,6 @@ footer {
   }
   #tip {
     display: none;
-  }
-  #stick {
-    width: 96px;
-    height: 96px;
   }
   #cards button {
     border-radius: 10px;
@@ -3054,4 +3053,56 @@ dialog #palaceDock .audioButtons {
 }
 body.вЗабеге #palaceDock {
   display: none;
+}
+
+@media (max-height: 359px) {
+  #hud #quick { top: 70px; left: calc(3vw + 84px); }
+  #hud #map { top: 70px; }
+  #hud footer { bottom: max(10px, var(--поле-низ, env(safe-area-inset-bottom))); }
+  #hud #stick { --размер: clamp(116px, 44dvh, 154px); }
+}
+#use:not([data-door='true']) {
+  max-width: min(58vw, calc(100vw - 370px));
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+@media (max-width: 530px) {
+  #use:not([data-door='true']) { max-width: 72vw; bottom: 50%; }
+}
+
+#hud #jump {
+  font-size: 0;
+  display: grid;
+  place-items: center;
+}
+#hud #jump::before {
+  content: '';
+  width: 29px;
+  height: 31px;
+  background: #16362c;
+  clip-path: polygon(50% 0, 100% 46%, 84% 62%, 62% 41%, 62% 100%, 38% 100%, 38% 41%, 16% 62%, 0 46%);
+}
+
+#stick::before, #stick::after {
+  content: '';
+  position: absolute;
+  inset: 7%;
+  pointer-events: none;
+  border-radius: 50%;
+}
+#stick::before {
+  background: repeating-conic-gradient(from -5deg, #fff7dbbf 0 10deg, transparent 10deg 90deg);
+  mask: radial-gradient(closest-side, transparent 86%, black 88%);
+}
+#stick.двигается::after {
+  inset: -3%;
+  border: 5px solid transparent;
+  border-top-color: #ffe294;
+  transform: rotate(var(--курс));
+}
+#stick.двигается { background-color: #12382d99; }
+#hud footer { z-index: 1; }
+@media (min-width: 531px) {
+  #use:not([data-door='true']) { max-width: min(55vw, calc(94vw - 380px)); }
 }

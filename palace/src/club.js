@@ -1,3 +1,4 @@
+import { пределЗала } from './пространство.js'
 import { Chess } from 'chess.js'
 export const controls = ['1+0', '3+0', '3+2', '5+0', '5+3', '10+0', '15+10', '∞']
 export const gestures = ['Привет!', 'Радость', 'Думаю…', 'Рукопожатие']
@@ -129,7 +130,7 @@ export class Club {
     }
     if (req.pos) {
       const { x, y, z, face, avatar } = req.pos
-      if ([x, y, z, face].every(Number.isFinite) && Math.hypot(x, y) < 49 && z >= 0 && z < 20)
+      if ([x, y, z, face].every(Number.isFinite) && Math.hypot(x, y) <= пределЗала && z >= 0 && z < 20)
         Object.assign(p, { x, y, z, face })
       if (Number.isInteger(avatar) && avatar >= 0 && avatar < 12) p.avatar = avatar
     }

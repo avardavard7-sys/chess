@@ -1,3 +1,5 @@
+import { крайАтриума } from './галерея.js'
+import { переход, конец, стол1, стол2, осьСтола } from './пространство.js'
 import { Round } from './round.js'
 import { Drive } from './road.js'
 import { Sortie } from './sortie.js'
@@ -32,19 +34,30 @@ export function compactHall() {
       dot(0, 0, 26 * u, '#ba9053')
       dot(0, 0, 25.8 * u, '#cdb594')
       dot(0, 0, 24 * u, '#f2e1bc')
-      if (l) dot(0, 0, 19.5 * u, '#103b32')
+      if (l) {
+        c.beginPath()
+        for (let i = 0; i < 192; i++) {
+          const a = i * Math.PI / 96, r = крайАтриума(cos(a), sin(a)) * u
+          c.lineTo(r * cos(a), r * sin(a))
+        }
+        c.closePath()
+        c.fillStyle = '#103b32'
+        c.fill()
+      }
       for (const r of rooms.filter((r) => r.l === l)) {
         c.save()
         c.rotate(-r.v)
         c.fillStyle = '#b8935f'
-        c.fillRect(-9 * u, -43 * u, 18 * u, 18 * u)
+        c.fillRect(-9 * u, -переход * u, 18 * u, (переход - 25) * u)
+        c.fillRect(-15.4 * u, -(конец + 0.4) * u, 30.8 * u, (конец + 0.4 - переход) * u)
         c.fillStyle = '#225848'
-        c.fillRect(-8.7 * u, -42.7 * u, 17.4 * u, 17.3 * u)
+        c.fillRect(-8.55 * u, -(переход + 0.1) * u, 17.1 * u, (переход - 25.52) * u)
+        c.fillRect(-14.98 * u, -конец * u, 29.96 * u, (конец - переход) * u)
         c.fillStyle = r.open ? '#fff4bd' : '#d19339'
         c.fillRect(-2 * u, -26 * u, 4 * u, 1.65 * u)
-        for (const v of [-5.7, 0, 5.7]) {
+        for (const [v, d] of [[0, 30], [-осьСтола, стол1], [осьСтола, стол1], [-осьСтола, стол2], [осьСтола, стол2]]) {
           c.fillStyle = '#ceaa66'
-          c.fillRect((v - 1.4) * u, -36 * u, u * 2.8, u)
+          c.fillRect((v - 1.4) * u, -(d + 0.5) * u, u * 2.8, u)
         }
         c.restore()
         c.fillStyle = '#fff3dc'
