@@ -89,7 +89,7 @@ export default function MainMenu({ onSelectDifficulty }: MainMenuProps) {
   };
 
   return (
-    <div className="min-h-screen pt-24 pb-12 px-4">
+    <div className="min-h-screen bg-[#142427] pt-24 pb-12 px-4">
       <motion.div
         className="max-w-6xl mx-auto"
         initial={{ opacity: 0 }}
@@ -105,7 +105,7 @@ export default function MainMenu({ onSelectDifficulty }: MainMenuProps) {
         >
           <h1
             className="text-4xl md:text-5xl font-bold mb-3"
-            style={{ fontFamily: "'Playfair Display', serif", color: '#f59e0b' }}
+            style={{ fontFamily: "'Playfair Display', serif", color: '#e8ce97' }}
           >
             Выберите уровень
           </h1>
@@ -129,7 +129,7 @@ export default function MainMenu({ onSelectDifficulty }: MainMenuProps) {
               className="relative flex flex-col items-center text-center p-6 rounded-2xl cursor-pointer overflow-hidden group"
               style={{
                 background: 'rgba(255,255,255,0.04)',
-                border: `1px solid ${diff.border}`,
+                border: '1px solid #536052',
                 backdropFilter: 'blur(12px)',
               }}
               whileHover={{
@@ -147,13 +147,7 @@ export default function MainMenu({ onSelectDifficulty }: MainMenuProps) {
               />
 
               {}
-              <motion.div
-                className="text-5xl mb-4 relative z-10"
-                animate={{ y: [0, -5, 0] }}
-                transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
-              >
-                {diff.icon}
-              </motion.div>
+              <img src={'/school/' + diff.id + '.webp'} alt="" width={76} height={78} className="mb-3 object-contain" />
 
               {}
               <h2
@@ -169,7 +163,7 @@ export default function MainMenu({ onSelectDifficulty }: MainMenuProps) {
                 style={{
                   background: `${diff.shadow}`,
                   color: 'white',
-                  border: `1px solid ${diff.border}`,
+                  border: '1px solid #536052',
                 }}
               >
                 {diff.elo}

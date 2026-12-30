@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import SplashScreen from '@/components/SplashScreen';
 import MainMenu from '@/components/MainMenu';
 import GameModeSelector from '@/components/GameModeSelector';
 import Header from '@/components/Header';
@@ -11,16 +10,11 @@ import { supabase } from '@/lib/supabase';
 import { useUITheme } from '@/lib/uiTheme';
 import type { Difficulty } from '@/store/gameStore';
 
-type Screen = 'splash' | 'menu' | 'modeSelect';
+type Screen = 'menu' | 'modeSelect';
 
 export default function HomePage() {
   const { uiTheme } = useUITheme();
-  const [screen, setScreen] = useState<Screen>(() => {
-    if (typeof window !== 'undefined' && sessionStorage.getItem('splash_shown')) {
-      return 'menu';
-    }
-    return 'splash';
-  });
+  const [screen, setScreen] = useState<Screen>('menu');
   const [selectedDifficulty, setSelectedDifficulty] = useState<Difficulty>('medium');
 
   useEffect(() => {
@@ -41,15 +35,6 @@ export default function HomePage() {
     });
     return () => subscription.unsubscribe();
   }, []);
-
-  const handleSplashComplete = () => {
-    sessionStorage.setItem('splash_shown', '1');
-    setScreen('menu');
-  };
-
-  if (screen === 'splash') {
-    return <SplashScreen onComplete={handleSplashComplete} />;
-  }
 
   if (uiTheme === 'chesscom') {
     return <ChessComHome />;
