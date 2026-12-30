@@ -147,7 +147,7 @@ export default function MainMenu({ onSelectDifficulty }: MainMenuProps) {
               />
 
               {}
-              <img src={'/school/' + diff.id + '.webp'} alt="" width={76} height={78} className="mb-3 object-contain" />
+              <img src={'/school/' + diff.id + '.webp'} alt="" width={72} height={116} className="mb-3 object-contain" />
 
               {}
               <h2
