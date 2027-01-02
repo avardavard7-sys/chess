@@ -25,7 +25,6 @@ import { НЕТ_ДОСТУПА, кнопкаПокупки, местаВитри
 import { когда } from './турниры.js'
 import { исходПартии, словаНаграды } from './награды.js'
 import { макетЭкспресса } from './экспресс.js'
-import { запуститЗабег } from './забег-вид.js'
 import { skin, logo, portraits, loadWorld } from './assets.js'
 import { compactHall, liteGame } from './compact.js'
 import { launchRace } from './race.js'
@@ -1937,7 +1936,7 @@ function lounge() {
   row('♞', 'Игра с компьютером', '5 уровней сложности', levels, '#b8e5cb')
   row('✈', 'Воздушный бой', '3 этаж · Миссии и свободный полёт', sortie, '#ffd081')
   row('⚑', 'Гонки', '3 этаж · Свободная езда и горный спринт', garage, '#dcf69f')
-  row('♞', 'Шахматный забег', '3 этаж · Экспресс короны', забегСтарт, '#ffe2a6')
+  row('♞', 'Бег по крышам', '3 этаж · Зимний город', забегСтарт, '#ffe2a6')
   row('✦', 'Решать задачи', 'Номера, уровни, темы и штурм', tasks, '#fae4a4')
   row('♜', 'Игра с тренером', 'Алия и Павел', trainers, '#bbdcfc')
   row('♟', 'Вдвоём', 'Игра на одном экране', () => chess('Вдвоём'), '#f5c9a6')
@@ -3994,23 +3993,27 @@ function route() {
 const курсыСайта = COURSES.map((к) => ({ id: к.courseId, theme: к.theme }))
 let забегИдет = null
 function забегСтарт() {
-  if (r.draw)
-    return alertUser('Для забега нужна объёмная графика. На этом устройстве она выключена.')
   if (забегИдет) return
   if (panel.open) panel.close()
-  const соседи = жители.map((ж) => ж.name)
-  забегИдет = запуститЗабег({
-    T,
-    облик: (и) => (chars[и] || chars[0]).clone(),
-    свой: chosen,
-    чужой: (chosen + 3) % 6,
-    соперник: соседи[Math.floor(Math.random() * соседи.length)] || 'Соперник',
-    слабое: слабоеУстройство,
-    выход: () => {
-      забегИдет = null
-      unlock()
-    },
-  })
+  unlock()
+  const frame = document.createElement('iframe')
+  frame.title = 'Бег по крышам'
+  frame.src = '/rooftops/index.html'
+  frame.allow = 'autoplay; fullscreen'
+  frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:20000;background:#101822'
+  const exit = document.createElement('button')
+  exit.textContent = '‹ Во дворец'
+  exit.style.cssText = 'position:fixed;right:8px;bottom:50%;z-index:20001;padding:5px 9px;font-size:12px'
+  exit.onclick = () => {
+    frame.remove()
+    exit.remove()
+    забегИдет = null
+    unlock()
+    window.focus()
+  }
+  забегИдет = frame
+  document.body.append(frame, exit)
+  frame.focus()
 }
 function наградит(партия) {
   if (!net.награды) return
@@ -4757,7 +4760,7 @@ function home() {
     return
   }
   if (name === 'Забег') {
-    screen('Шахматный забег', 'Экспресс короны · На рекорд или погоня на 1 200 м')
+    screen('Бег по крышам', 'Третий этаж · Зимний город')
     action('Начать забег', забегСтарт)
     action('Карта этажа', () => directory(2))
     return
